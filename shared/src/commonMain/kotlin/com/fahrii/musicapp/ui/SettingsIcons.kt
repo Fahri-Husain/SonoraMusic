@@ -17,7 +17,7 @@ import kotlin.math.sin
  * kanvas 24x24 dengan tebal garis 1,6 dan ujung membulat. Berwarna hitam di sini; warna aslinya
  * diberikan lewat `tint` pada Icon.
  */
-internal object SettingsIcons {
+object SettingsIcons {
 
     /** Dua tuas mixer: Transisi ala DJ. */
     val Sliders: ImageVector by lazy {

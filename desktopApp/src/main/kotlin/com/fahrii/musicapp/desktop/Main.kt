@@ -64,11 +64,12 @@ import java.io.File
 import androidx.compose.runtime.DisposableEffect
 import com.fahrii.musicapp.desktop.player.GlobalMediaKeys
 import androidx.compose.ui.window.isTraySupported
+import com.fahrii.musicapp.ui.Sonora
 
-private val Bg = Color(0xFF121212)
-private val Panel = Color(0xFF1E1E1E)
-private val Accent = Color(0xFF80CBC4)
-private val Dim = Color(0xFF9E9E9E)
+private val Bg = Sonora.Background
+private val Panel = Sonora.Surface
+private val Accent = Sonora.Accent
+private val Dim = Sonora.TextSecondary
 
 fun main() = application {
     val controllerResult = remember {

@@ -17,6 +17,7 @@ dependencies {
     implementation(libs.kotlinx.coroutines.swing)
     implementation(libs.jna)
     implementation(libs.jna.platform)
+    implementation(compose.material3)
 }
 
 compose.desktop {
