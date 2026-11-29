@@ -390,7 +390,6 @@ fun NowPlayingScreen(
                 onBack = onBack,
                 onToggleLike = { libraryViewModel.toggleLike(song) },
                 onOpenMenu = { onOpenMenu(song) },
-                onOpenQueue = { showQueue = true },
                 onOpenLyrics = {
                     lyricsClosedBySwipe = false
                     lyricsDragY = 0f

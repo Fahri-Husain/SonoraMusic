@@ -3,6 +3,7 @@ package com.fahrii.musicapp.ui
 import android.app.Application
 import android.content.ComponentName
 import android.net.Uri
+import android.os.Bundle
 import androidx.core.content.ContextCompat
 import androidx.lifecycle.AndroidViewModel
 import androidx.lifecycle.viewModelScope
@@ -38,6 +39,9 @@ private const val SEEK_HOLD_MS = 1_500L
 
 /** Posisi pemutar dianggap sudah sampai di tujuan seek kalau selisihnya sekecil ini. */
 private const val SEEK_SETTLED_MS = 1_500L
+
+/** Kunci extras MediaMetadata untuk menyimpan durasi lagu (detik), supaya tidak hilang saat lagu masuk antrean pemutar. */
+private const val EXTRA_DURATION_SECONDS = "sonora.durationSeconds"
 
 
 class PlayerViewModel(app: Application) : AndroidViewModel(app) {
@@ -384,6 +388,7 @@ class PlayerViewModel(app: Application) : AndroidViewModel(app) {
                 .setTitle(title)
                 .setArtist(artist)
                 .setArtworkUri(thumbnailUrl?.let { Uri.parse(it) })
+                .setExtras(Bundle().apply { putLong(EXTRA_DURATION_SECONDS, durationSeconds) })
                 .build()
         )
         .build()
@@ -393,7 +398,7 @@ class PlayerViewModel(app: Application) : AndroidViewModel(app) {
         title = mediaMetadata.title?.toString().orEmpty(),
         artist = mediaMetadata.artist?.toString().orEmpty(),
         thumbnailUrl = mediaMetadata.artworkUri?.toString(),
-        durationSeconds = -1
+        durationSeconds = mediaMetadata.extras?.getLong(EXTRA_DURATION_SECONDS, -1L) ?: -1L
     )
     private fun Int.toRepeatMode(): RepeatMode = when (this) {
         Player.REPEAT_MODE_ONE -> RepeatMode.ONE
