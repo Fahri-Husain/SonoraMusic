@@ -53,8 +53,21 @@ import com.fahrii.musicapp.data.LibraryState
 import com.fahrii.musicapp.data.PlayedSong
 import com.fahrii.musicapp.data.Playlist
 import com.fahrii.musicapp.data.Song
+import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.animation.animateColorAsState
+import androidx.compose.animation.core.Animatable
+import androidx.compose.animation.core.FastOutSlowInEasing
+import androidx.compose.animation.core.animateFloatAsState
+import androidx.compose.animation.core.spring
+import androidx.compose.animation.core.tween
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.fadeOut
+import androidx.compose.animation.scaleIn
+import androidx.compose.animation.scaleOut
+import androidx.compose.ui.graphics.graphicsLayer
 
-private val PillSelected = Color.White
+
+private val PillSelected = Color(0xFF9CAF88)
 private val AccentFavorite = Color(0xFFFF7A9C)
 private val AccentReplay = Color(0xFFFFD166)
 private val AccentMostPlayed = Color(0xFF6FB5FF)
@@ -93,6 +106,23 @@ fun LibraryScreen(
     // 0 = Your Library, 1 = Your Playlist
     var tab by rememberSaveable { mutableIntStateOf(0) }
     val recent = remember(history) { history.take(HISTORY_PREVIEW).map { it.song } }
+    // Isi tab baru memudar masuk sambil bergeser dari arah tab-nya
+    var slideDir by remember { mutableIntStateOf(1) }
+    var animateTab by remember { mutableStateOf(false) }
+    val enter = remember(tab) { Animatable(if (animateTab) 0f else 1f) }
+    LaunchedEffect(tab) {
+        if (animateTab) enter.animateTo(1f, tween(320, easing = FastOutSlowInEasing))
+    }
+    val tabEnter = Modifier.graphicsLayer {
+        alpha = enter.value
+        translationX = (1f - enter.value) * 40.dp.toPx() * slideDir
+    }
+
+    val menuAlpha by animateFloatAsState(
+        targetValue = if (tab == 1) 1f else 0f,
+        animationSpec = tween(200),
+        label = "menuAlpha"
+    )
 
     // Impor selesai: tutup dialog, kabarkan hasilnya, lalu buka playlist barunya
     LaunchedEffect(importState) {
@@ -127,8 +157,18 @@ fun LibraryScreen(
                 )
                 // Ruangnya selalu ada (tinggi header tetap saat pindah tab); tombolnya hanya di "Your Playlist"
                 Box(modifier = Modifier.size(32.dp), contentAlignment = Alignment.Center) {
-                    if (tab == 1) {
-                        IconButton(onClick = { showLibraryMenu = true }, modifier = Modifier.size(32.dp)) {
+                    if (menuAlpha > 0f) {
+                        IconButton(
+                            onClick = { showLibraryMenu = true },
+                            enabled = tab == 1,
+                            modifier = Modifier
+                                .size(32.dp)
+                                .graphicsLayer {
+                                    alpha = menuAlpha
+                                    scaleX = menuAlpha
+                                    scaleY = menuAlpha
+                                }
+                        ) {
                             Icon(AppIcons.MoreVert, contentDescription = "Opsi playlist", modifier = Modifier.size(22.dp))
                         }
                     }
@@ -141,15 +181,19 @@ fun LibraryScreen(
                 modifier = Modifier.fillMaxWidth().padding(vertical = 8.dp),
                 horizontalArrangement = Arrangement.spacedBy(10.dp)
             ) {
-                LibraryPill("Your Library", selected = tab == 0) { tab = 0 }
-                LibraryPill("Your Playlist", selected = tab == 1) { tab = 1 }
+                LibraryPill("Your Library", selected = tab == 0) {
+                    if (tab != 0) { slideDir = -1; animateTab = true; tab = 0 }
+                }
+                LibraryPill("Your Playlist", selected = tab == 1) {
+                    if (tab != 1) { slideDir = 1; animateTab = true; tab = 1 }
+                }
             }
         }
 
         if (tab == 0) {
             item {
                 Column(
-                    modifier = Modifier.padding(top = 8.dp),
+                    modifier = tabEnter.padding(top = 8.dp),
                     verticalArrangement = Arrangement.spacedBy(8.dp)
                 ) {
                     Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
@@ -193,7 +237,7 @@ fun LibraryScreen(
                     fontFamily = outfitFamily(),
                     style = MaterialTheme.typography.titleLarge,
                     fontWeight = FontWeight.Bold,
-                    modifier = Modifier.padding(top = 28.dp, bottom = 8.dp)
+                    modifier = tabEnter.padding(top = 28.dp, bottom = 8.dp)
                 )
             }
 
@@ -203,18 +247,20 @@ fun LibraryScreen(
                         text = "Belum ada riwayat. Lagu yang kamu putar akan muncul di sini.",
                         style = MaterialTheme.typography.bodyMedium,
                         color = MaterialTheme.colorScheme.onSurfaceVariant,
-                        modifier = Modifier.padding(top = 8.dp)
+                        modifier = tabEnter.padding(top = 8.dp)
                     )
                 }
             } else {
                 itemsIndexed(recent, key = { _, song -> song.url }) { index, song ->
-                    HistoryRow(
-                        song = song,
-                        isCurrent = song.url == currentSongUrl,
-                        isPlaying = isPlaying,
-                        onClick = { onPlayHistory(recent, index) },
-                        onRemove = { onRemoveHistory(song) }
-                    )
+                    Box(modifier = tabEnter) {
+                        HistoryRow(
+                            song = song,
+                            isCurrent = song.url == currentSongUrl,
+                            isPlaying = isPlaying,
+                            onClick = { onPlayHistory(recent, index) },
+                            onRemove = { onRemoveHistory(song) }
+                        )
+                    }
                 }
             }
         } else {
@@ -224,7 +270,7 @@ fun LibraryScreen(
             val rows = cells.chunked(PLAYLIST_COLUMNS)
             items(rows, key = { row -> row.first()?.id ?: "create" }) { row ->
                 Row(
-                    modifier = Modifier.fillMaxWidth().padding(vertical = 8.dp),
+                    modifier = tabEnter.fillMaxWidth().padding(vertical = 8.dp),
                     horizontalArrangement = Arrangement.spacedBy(12.dp)
                 ) {
                     row.forEach { playlist ->
@@ -284,9 +330,11 @@ fun LibraryScreen(
 
             // Teks merek di tengah layar, di bawah grid playlist
             item(key = "brand-footer") {
-                Spacer(Modifier.height(28.dp))
-                BrandFooter()
-                Spacer(Modifier.height(12.dp))
+                Column(modifier = tabEnter) {
+                    Spacer(Modifier.height(28.dp))
+                    BrandFooter()
+                    Spacer(Modifier.height(12.dp))
+                }
             }
         }
     }
@@ -326,13 +374,22 @@ fun LibraryScreen(
 @Composable
 private fun LibraryPill(text: String, selected: Boolean, onClick: () -> Unit) {
     val shape = RoundedCornerShape(50)
+    val outline = MaterialTheme.colorScheme.onSurfaceVariant
+    val background by animateColorAsState(if (selected) PillSelected else Color.Transparent, tween(250), label = "pillBg")
+    val borderColor by animateColorAsState(if (selected) PillSelected else outline, tween(250), label = "pillBorder")
+    val textColor by animateColorAsState(if (selected) Color.Black else Color.White, tween(250), label = "pillText")
+    // Pil yang dipilih membesar sedikit dengan pantulan, yang lain sedikit mengecil
+    val scale by animateFloatAsState(
+        targetValue = if (selected) 1f else 0.95f,
+        animationSpec = spring(dampingRatio = 0.4f, stiffness = 400f),
+        label = "pillScale"
+    )
     Box(
         modifier = Modifier
+            .graphicsLayer { scaleX = scale; scaleY = scale }
             .clip(shape)
-            .then(
-                if (selected) Modifier.background(PillSelected)
-                else Modifier.border(1.dp, MaterialTheme.colorScheme.onSurfaceVariant, shape)
-            )
+            .background(background)
+            .border(1.dp, borderColor, shape)
             .clickable(onClick = onClick)
             .padding(horizontal = 18.dp, vertical = 7.dp),
         contentAlignment = Alignment.Center
@@ -342,7 +399,7 @@ private fun LibraryPill(text: String, selected: Boolean, onClick: () -> Unit) {
             style = MaterialTheme.typography.bodyMedium,
             fontSize = 13.sp,
             fontWeight = FontWeight.Medium,
-            color = if (selected) Color.Black else Color.White
+            color = textColor
         )
     }
 }

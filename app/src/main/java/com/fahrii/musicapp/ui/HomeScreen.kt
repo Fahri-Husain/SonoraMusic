@@ -414,7 +414,7 @@ private fun SectionTitle(title: String, onSeeAll: (() -> Unit)? = null) {
                 Icon(
                     painter = painterResource(R.drawable.ic_right_arrow),
                     contentDescription = "Lihat semua",
-                    tint = LocalSonoraPalette.current.accent,
+                    tint = Color.White,
                     modifier = Modifier.size(16.dp)
                 )
             }
@@ -730,21 +730,33 @@ private fun QuickPickChip(
             .clickable(enabled = !loading, onClick = onClick),
         verticalAlignment = Alignment.CenterVertically
     ) {
-        AsyncImage(
-            model = pick.songs.firstOrNull()?.thumbnailUrl,
-            contentDescription = null,
-            contentScale = ContentScale.Crop,
-            modifier = Modifier.size(56.dp).background(palette.surfaceHigh)
-        )
-        Text(
-            text = pick.label,
-            fontFamily = outfitFamily(),
-            fontSize = 14.sp,
-            fontWeight = FontWeight.Medium,
-            maxLines = 1,
-            overflow = TextOverflow.Ellipsis,
-            modifier = Modifier.padding(horizontal = 12.dp)
-        )
+        if (loading) {
+            // Skeleton: gambar dan teks disembunyikan sampai semua section selesai dimuat
+            Box(modifier = Modifier.size(56.dp).shimmerBackground())
+            Box(
+                modifier = Modifier
+                    .padding(horizontal = 12.dp)
+                    .width(72.dp)
+                    .height(13.dp)
+                    .shimmerBackground(RoundedCornerShape(6.dp))
+            )
+        } else {
+            AsyncImage(
+                model = pick.songs.firstOrNull()?.thumbnailUrl,
+                contentDescription = null,
+                contentScale = ContentScale.Crop,
+                modifier = Modifier.size(56.dp).background(palette.surfaceHigh)
+            )
+            Text(
+                text = pick.label,
+                fontFamily = outfitFamily(),
+                fontSize = 14.sp,
+                fontWeight = FontWeight.Medium,
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis,
+                modifier = Modifier.padding(horizontal = 12.dp)
+            )
+        }
     }
 }
 private fun formatTrackDuration(totalSeconds: Long): String =
@@ -792,7 +804,7 @@ private fun TrendingList(
                         fontFamily = outfitFamily(),
                         fontSize = 17.sp,
                         fontWeight = if (isCurrent) FontWeight.Bold else FontWeight.Medium,
-                        color = if (index == 0) palette.accent else palette.textSecondary,
+                        color = if (index == 0) palette.textSecondary else palette.textSecondary,
                         modifier = Modifier.width(32.dp)
                     )
                     AsyncImage(

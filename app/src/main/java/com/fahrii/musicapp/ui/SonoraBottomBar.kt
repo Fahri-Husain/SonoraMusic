@@ -5,7 +5,6 @@ import androidx.compose.animation.core.animateDpAsState
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.background
-import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -40,6 +39,13 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.compose.ui.util.lerp
 import com.fahrii.musicapp.R
+import com.kyant.backdrop.drawBackdrop
+import com.kyant.backdrop.effects.blur
+import androidx.compose.foundation.border
+import androidx.compose.animation.core.spring
+import androidx.compose.foundation.interaction.MutableInteractionSource
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.ui.graphics.lerp as colorLerp
 
 
 enum class BottomTab { HOME, COLLECTION, SEARCH }
@@ -50,6 +56,7 @@ private val SideMargin = 12.dp
 private val ItemGap = 12.dp
 private val RowTop = 6.dp
 private val RowBottom = 10.dp
+private val SageGreen = Color(0xFF9CAF88)
 
 /** Penanda tiap bagian bar di dalam Layout (MiniPlayer bisa tidak ada kalau belum ada lagu). */
 private enum class BarSlot { Mini, Pill, Circle }
@@ -164,11 +171,11 @@ private fun NavPill(
 
     // Posisi pill terakhir di Beranda/Koleksi; saat tab Cari aktif pill memudar di tempatnya
     var pillTab by remember { mutableStateOf(if (searchSelected) BottomTab.HOME else selected) }
-    if (!searchSelected && pillTab != selected) pillTab = selected
+    LaunchedEffect(selected) { if (selected != BottomTab.SEARCH) pillTab = selected }
 
     val pillOffset by animateDpAsState(
         targetValue = if (pillTab == BottomTab.COLLECTION) BarItemWidth else 0.dp,
-        animationSpec = tween(TAB_SLIDE_MS, easing = FastOutSlowInEasing),
+        animationSpec = spring(dampingRatio = 0.5f, stiffness = 380f),
         label = "pillOffset"
     )
     val pillAlpha by animateFloatAsState(
@@ -176,6 +183,12 @@ private fun NavPill(
         animationSpec = tween(200),
         label = "pillAlpha"
     )
+
+    val fraction = (pillOffset / BarItemWidth).coerceIn(0f, 1f)
+    val homeWeight = (1f - fraction) * pillAlpha
+    val collectionWeight = fraction * pillAlpha
+    val homeTint = colorLerp(Color.White, SageGreen, homeWeight)
+    val collectionTint = colorLerp(Color.White, SageGreen, collectionWeight)
 
     Box(
         modifier = Modifier
@@ -190,9 +203,15 @@ private fun NavPill(
                 .width(BarItemWidth)
                 .fillMaxHeight()
                 .graphicsLayer { alpha = pillAlpha }
+                // Blur saja: tanpa lensa, vibrancy, gradien, maupun border kaca
+                .drawBackdrop(
+                    backdrop = backdrop,
+                    shape = { CircleShape },
+                    effects = { blur(32f.dp.toPx()) },                         // sebelumnya 12f
+                    onDrawSurface = { drawRect(Color.Black.copy(alpha = 0.55f)) } // sebelumnya 0.30f
+                )
                 .clip(CircleShape)
-                .background(Color.White.copy(alpha = 0.12f))
-                .border(1.dp, Color.White.copy(alpha = 0.18f), CircleShape)
+                .border(1.dp, Color.White.copy(alpha = 0.10f), CircleShape)
         )
 
         Row(
@@ -204,12 +223,14 @@ private fun NavPill(
                     NavIcon(
                         on = R.drawable.ic_home_on,
                         off = R.drawable.ic_home_off,
-                        selected = selected == BottomTab.HOME
+                        selected = homeWeight > 0.5f,
+                        tint = homeTint
                     )
                 },
                 label = "Beranda",
-                selected = selected == BottomTab.HOME
+                tint = homeTint
             ) {
+                pillTab = BottomTab.HOME
                 onSelect(BottomTab.HOME)
             }
 
@@ -218,12 +239,14 @@ private fun NavPill(
                     NavIcon(
                         on = R.drawable.ic_collection_on,
                         off = R.drawable.ic_collection_off,
-                        selected = selected == BottomTab.COLLECTION
+                        selected = collectionWeight > 0.5f,
+                        tint = collectionTint
                     )
                 },
                 label = "Koleksi",
-                selected = selected == BottomTab.COLLECTION
+                tint = collectionTint
             ) {
+                pillTab = BottomTab.COLLECTION
                 onSelect(BottomTab.COLLECTION)
             }
         }
@@ -248,13 +271,19 @@ private fun SearchCircle(
             .size(CircleSize)
             .glass(backdrop, CircleShape)
             .background(Color.White.copy(alpha = highlight), CircleShape)
-            .clickable(onClick = onClick),
+            .clickable(
+                interactionSource = remember { MutableInteractionSource() },
+                indication = null,
+                onClick = onClick
+            ),
         contentAlignment = Alignment.Center
     ) {
         NavIcon(
             on = R.drawable.ic_search,
             off = R.drawable.ic_search,
-            selected = searchSelected
+            selected = searchSelected,
+            selectedTint = Color.White,
+            unselectedTint = Color.White
         )
     }
 }
@@ -263,10 +292,9 @@ private fun SearchCircle(
 private fun BarItem(
     icon: @Composable () -> Unit,
     label: String,
-    selected: Boolean,
+    tint: Color,
     onClick: () -> Unit
 ) {
-    val tint = if (selected) Color.White else Color.White.copy(alpha = 0.7f)
 
     // Latar pill digambar terpisah di NavPill supaya bisa bergeser antar item
     Column(
@@ -274,7 +302,11 @@ private fun BarItem(
             .width(BarItemWidth)
             .fillMaxHeight()
             .clip(CircleShape)
-            .clickable(onClick = onClick),
+            .clickable(
+                interactionSource = remember { MutableInteractionSource() },
+                indication = null,
+                onClick = onClick
+            ),
         horizontalAlignment = Alignment.CenterHorizontally,
         verticalArrangement = Arrangement.Center
     ) {

@@ -104,6 +104,8 @@ import com.fahrii.musicapp.data.SettingsRepository
 import kotlinx.coroutines.delay
 import java.time.LocalDate
 import kotlin.math.roundToInt
+import androidx.compose.animation.core.Spring
+import androidx.compose.animation.core.spring
 
 /** Data yang bisa dihapus dari halaman Pengaturan; menentukan teks dialog konfirmasinya. */
 private enum class ClearTarget(
@@ -263,23 +265,28 @@ fun SettingsScreen(
             contentPadding = PaddingValues(
                 start = 16.dp,
                 end = 16.dp,
-                top = statusBarTop + 56.dp,
+                top = statusBarTop + 8.dp,
                 bottom = LocalBottomInset.current
             )
         ) {
             item {
                 Column(verticalArrangement = Arrangement.spacedBy(26.dp)) {
-                    Text(
-                        text = "Setting",
-                        fontFamily = outfitFamily(),
-                        fontSize = 26.sp,
-                        lineHeight = 32.sp,
-                        fontWeight = FontWeight.SemiBold,
-                        letterSpacing = (-0.5).sp,
+                    Box(
                         modifier = Modifier
-                            .padding(horizontal = 6.dp)
-                            .onGloballyPositioned { titleBottom = it.boundsInRoot().bottom }
-                    )
+                            .fillMaxWidth()
+                            .height(40.dp)
+                            .padding(start = 48.dp)
+                            .onGloballyPositioned { titleBottom = it.boundsInRoot().bottom },
+                        contentAlignment = Alignment.CenterStart
+                    ) {
+                        Text(
+                            text = "Setting",
+                            fontFamily = outfitFamily(),
+                            fontSize = 22.sp,
+                            fontWeight = FontWeight.SemiBold,
+                            letterSpacing = (-0.5).sp
+                        )
+                    }
 
                     CrossfadeHero(
                         enabled = crossfadeEnabled,
@@ -820,6 +827,7 @@ private val Danger = Color(0xFFEE8A98)
 private val ChevronColor = Color(0xFF55555C)
 private val Ink = Color(0xFFF2F2F4)
 private val ControlOffTrack = Color(0xFF2E2E33)
+private val SwitchOnTrack = Color(0xFF9CAF88) // hijau sage
 private val SliderTick = Color(0xFF5A5A62)
 private val SegmentedBackground = Color(0xFF222226)
 
@@ -1038,9 +1046,18 @@ internal fun SonoraSwitch(
     label: String,
     modifier: Modifier = Modifier
 ) {
-    val track by animateColorAsState(if (checked) Ink else ControlOffTrack, tween(200), label = "switchTrack")
-    val thumb by animateColorAsState(if (checked) Sonora.Background else Ink, tween(200), label = "switchThumb")
-    val thumbX by animateDpAsState(if (checked) 21.dp else 3.dp, tween(200), label = "switchThumbX")
+    val track by animateColorAsState(if (checked) SwitchOnTrack else ControlOffTrack, tween(200), label = "switchTrack")
+    val thumb by animateColorAsState(if (checked) Sonora.Background else SwitchOnTrack, tween(200), label = "switchThumb")
+    val thumbSize by animateDpAsState(
+        targetValue = if (checked) 22.dp else 16.dp,
+        animationSpec = spring(dampingRatio = 0.4f, stiffness = 400f),
+        label = "switchThumbSize"
+    )
+    val thumbX by animateDpAsState(
+        targetValue = if (checked) 21.dp else 6.dp,
+        animationSpec = spring(dampingRatio = 0.4f, stiffness = 400f),
+        label = "switchThumbX"
+    )
 
     Box(
         modifier = modifier
@@ -1063,8 +1080,8 @@ internal fun SonoraSwitch(
         ) {
             Box(
                 modifier = Modifier
-                    .offset(x = thumbX, y = 3.dp)
-                    .size(22.dp)
+                    .offset(x = thumbX, y = (28.dp - thumbSize) / 2)   // sebelumnya: y = 3.dp
+                    .size(thumbSize)                                    // sebelumnya: .size(22.dp)
                     .clip(CircleShape)
                     .background(thumb)
             )
@@ -1090,7 +1107,7 @@ private fun <T> SegmentedControl(
         options.forEach { option ->
             val isSelected = option == selected
             val background by animateColorAsState(
-                if (isSelected) Ink else Color.Transparent,
+                if (isSelected) SwitchOnTrack else Color.Transparent,   // sebelumnya: Ink
                 tween(150),
                 label = "segmentBackground"
             )
