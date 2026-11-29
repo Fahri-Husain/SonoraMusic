@@ -18,6 +18,9 @@ kotlin {
         compilerOptions {
             jvmTarget.set(JvmTarget.JVM_17)
         }
+        androidResources {
+            enable = true
+        }
     }
 
     jvm {
@@ -34,6 +37,7 @@ kotlin {
             implementation(compose.foundation)
             implementation(compose.ui)
             implementation(compose.material3)
+            implementation(compose.components.resources)
             implementation(libs.phosphor.icon)
         }
 
@@ -50,4 +54,9 @@ kotlin {
         jvmMain.get().dependsOn(jvmSharedMain)
         getByName("androidMain").dependsOn(jvmSharedMain)
     }
+}
+
+compose.resources {
+    packageOfResClass = "com.fahrii.musicapp.shared.resources"
+    publicResClass = true   // supaya modul app dan desktopApp bisa memakai Res
 }

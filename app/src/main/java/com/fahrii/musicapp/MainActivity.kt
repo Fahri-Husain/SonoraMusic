@@ -20,7 +20,7 @@ import androidx.lifecycle.viewmodel.compose.viewModel
 import com.fahrii.musicapp.data.ArtistNames
 import com.fahrii.musicapp.data.SettingsRepository
 import com.fahrii.musicapp.ui.AppRoot
-import com.fahrii.musicapp.ui.AppTypography
+import com.fahrii.musicapp.ui.sonoraTypography
 import com.fahrii.musicapp.ui.LibraryViewModel
 import com.fahrii.musicapp.ui.PlayerViewModel
 import com.fahrii.musicapp.ui.SonoraColorScheme
@@ -82,7 +82,7 @@ class MainActivity : ComponentActivity() {
         setContent {
             MaterialTheme(
                 colorScheme = SonoraColorScheme,
-                typography = AppTypography
+                typography = sonoraTypography()
             ) {
                 val libraryViewModel: LibraryViewModel = viewModel()
                 AppRoot(playerViewModel, libraryViewModel)

@@ -65,6 +65,16 @@ import androidx.compose.runtime.DisposableEffect
 import com.fahrii.musicapp.desktop.player.GlobalMediaKeys
 import androidx.compose.ui.window.isTraySupported
 import com.fahrii.musicapp.ui.Sonora
+import androidx.compose.foundation.Image
+import androidx.compose.foundation.layout.size
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.Text
+import androidx.compose.ui.graphics.ColorFilter
+import com.fahrii.musicapp.shared.resources.Res
+import com.fahrii.musicapp.shared.resources.ic_search
+import com.fahrii.musicapp.ui.SonoraColorScheme
+import com.fahrii.musicapp.ui.sonoraTypography
+import org.jetbrains.compose.resources.painterResource
 
 private val Bg = Sonora.Background
 private val Panel = Sonora.Surface
@@ -106,11 +116,13 @@ fun main() = application {
         title = "Sonora Music",
         state = rememberWindowState(size = DpSize(900.dp, 640.dp))
     ) {
-        Box(Modifier.fillMaxSize().background(Bg)) {
-            controllerResult.fold(
-                onSuccess = { PlayerApp(it) },
-                onFailure = { MpvMissing(it) }
-            )
+        MaterialTheme(colorScheme = SonoraColorScheme, typography = sonoraTypography()) {
+            Box(Modifier.fillMaxSize().background(Bg)) {
+                controllerResult.fold(
+                    onSuccess = { PlayerApp(it) },
+                    onFailure = { MpvMissing(it) }
+                )
+            }
         }
     }
 }
@@ -161,8 +173,15 @@ private fun PlayerApp(controller: PlaybackController) {
 
     Column(Modifier.fillMaxSize()) {
         Row(Modifier.fillMaxWidth().padding(16.dp), verticalAlignment = Alignment.CenterVertically) {
+            Image(
+                painter = painterResource(Res.drawable.ic_search),
+                contentDescription = null,
+                colorFilter = ColorFilter.tint(Dim),
+                modifier = Modifier.size(22.dp)
+            )
+            Spacer(Modifier.width(10.dp))
             Box(Modifier.weight(1f).background(Panel).padding(12.dp)) {
-                if (query.isEmpty()) Txt("Cari lagu atau artis…", Dim)
+                if (query.isEmpty()) Text("Cari lagu atau artis…", color = Dim, style = MaterialTheme.typography.bodyMedium)
                 BasicTextField(
                     value = query,
                     onValueChange = { query = it },
