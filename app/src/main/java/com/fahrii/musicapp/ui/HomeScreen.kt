@@ -1,6 +1,6 @@
 package com.fahrii.musicapp.ui
 
-import androidx.compose.foundation.basicMarquee
+
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
@@ -680,21 +680,19 @@ private fun SongCard(song: Song, onClick: () -> Unit) {
         )
         Spacer(Modifier.height(8.dp))
         Text(
-            text = artistLabel(song),
+            text = song.title,
             fontSize = 13.sp,
             fontWeight = FontWeight.Bold,
             maxLines = 1,
-            overflow = TextOverflow.Clip,
-            modifier = Modifier.basicMarquee(iterations = Int.MAX_VALUE)
+            overflow = TextOverflow.Ellipsis
         )
         Text(
-            text = if (song.isAlbumEntry()) "Album • ${song.title}" else song.title,
+            text = if (song.isAlbumEntry()) "Album • ${artistLabel(song)}" else artistLabel(song),
             fontSize = 12.sp,
             fontWeight = FontWeight.SemiBold,
             color = palette.textSecondary,
             maxLines = 1,
-            overflow = TextOverflow.Clip,
-            modifier = Modifier.basicMarquee(iterations = Int.MAX_VALUE)
+            overflow = TextOverflow.Ellipsis
         )
     }
 }
@@ -812,8 +810,7 @@ private fun ArtistRow(rank: Int, artist: ArtistStat, subscribers: Long?, onClick
                     fontSize = 13.sp,
                     fontWeight = FontWeight.Bold,
                     maxLines = 1,
-                    overflow = TextOverflow.Clip,
-                    modifier = Modifier.basicMarquee(iterations = Int.MAX_VALUE)
+                    overflow = TextOverflow.Ellipsis
                 )
                 if (subscribers != null && subscribers >= 0) {
                     Text(
