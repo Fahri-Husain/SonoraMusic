@@ -156,7 +156,7 @@ private fun DrawScope.drawStackedDiscMock() {
     )
 
     // Tanpa bar navigasi bawah, jadi seluruh isi digeser sedikit ke bawah supaya ruangnya seimbang
-    val dy = 14f
+    val dy = 8f
 
     // Cakram bertumpuk: yang paling bawah digambar paling awal, cakram utama paling akhir
     drawCircle(
@@ -216,7 +216,7 @@ private fun DrawScope.drawStackedDiscMock() {
     dot(90f, y, 3.8f, Color.Black.copy(alpha = 0.7f))
     dot(114f, y, 3.6f, Color.Black.copy(alpha = 0.6f))
 
-    homeIndicator(Color.Black.copy(alpha = 0.7f))
+    pill(12f, 224f, 84f, 3.6f, Color.Black.copy(alpha = 0.7f))
 }
 // ---------------------------------------------------------------------------------------------
 // Opsi 3: cover kotak berbingkai progres, gelombang suara, dan daftar "Berikutnya"

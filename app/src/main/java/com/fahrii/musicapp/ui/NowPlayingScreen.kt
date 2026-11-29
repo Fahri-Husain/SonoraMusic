@@ -131,6 +131,7 @@ import com.fahrii.musicapp.data.LyricLine
 import com.fahrii.musicapp.data.ArtistNames
 import com.fahrii.musicapp.data.LyricsRepository
 import com.fahrii.musicapp.data.MusicRepository
+import com.fahrii.musicapp.data.PlayerUiStyle
 import com.fahrii.musicapp.data.SettingsRepository
 import com.fahrii.musicapp.data.Song
 import kotlinx.coroutines.delay
@@ -194,6 +195,8 @@ fun NowPlayingScreen(
     val crossfadeFadeMs by CrossfadeState.fadeDurationMs.collectAsState()
     val library by libraryViewModel.state.collectAsState()
     val song = state.currentSong
+    // Gaya tampilan halaman ini, dipilih dari Pengaturan > Tampilan > UI Pemutaran
+    val playerUiStyle by SettingsRepository.getInstance(LocalContext.current).playerUiStyle.collectAsState()
 
     if (song == null) {
         Box(modifier = modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
@@ -369,575 +372,615 @@ fun NowPlayingScreen(
             )
     ) {
 
-        // Latar: cover diperbesar, diburamkan, dibuat lebih terang dan pekat warnanya,
-        // lalu memudar ke warna background di sekitar judul lagu.
-        val glowFilter = remember {
-            ColorFilter.colorMatrix(
-                ColorMatrix().apply {
-                    setToSaturation(1.6f)
-                    timesAssign(
-                        ColorMatrix(
-                            floatArrayOf(
-                                1.4f, 0f, 0f, 0f, 0f,
-                                0f, 1.4f, 0f, 0f, 0f,
-                                0f, 0f, 1.4f, 0f, 0f,
-                                0f, 0f, 0f, 1f, 0f
-                            )
-                        )
-                    )
+        if (playerUiStyle == PlayerUiStyle.OPTION_2) {
+            // Opsi 2: cakram bertumpuk. Isi layarnya ada di StackedDiscPlayer.kt; state, lirik penuh,
+            // antrean, dan dialog di bawah tetap dipakai bersama.
+            StackedDiscBody(
+                viewModel = viewModel,
+                state = state,
+                song = song,
+                displayArtist = displayArtist,
+                sliderValue = sliderValue,
+                shownPositionMs = shownPositionMs,
+                shownDurationMs = shownDurationMs,
+                lyricPositionMs = progress.positionMs,
+                seekEnabled = durationMs > 0,
+                isLiked = isLiked,
+                lyrics = lyrics,
+                onBack = onBack,
+                onToggleLike = { libraryViewModel.toggleLike(song) },
+                onOpenMenu = { onOpenMenu(song) },
+                onOpenQueue = { showQueue = true },
+                onOpenLyrics = {
+                    lyricsClosedBySwipe = false
+                    lyricsDragY = 0f
+                    showLyrics = true
+                },
+                onOpenArtist = {
+                    if (artistNames.size == 1) onOpenArtist(artistNames[0]) else showArtistPicker = true
+                },
+                onSeekChange = {
+                    if (!isDragging) dragDurationMs = durationMs
+                    isDragging = true
+                    dragValue = it
+                },
+                onSeekFinish = {
+                    if (isDragging) viewModel.seekTo((dragValue * dragDurationMs).toLong())
+                    isDragging = false
                 }
             )
-        }
-        // Saat lagu berganti, latar lama memudar pelan sambil latar baru muncul (crossfade),
-        // jadi warna di belakang berpindah halus seperti di Apple Music.
-        AnimatedContent(
-            targetState = song,
-            contentKey = { it.url },
-            transitionSpec = {
-                if (isCrossfading) {
-                    // Latar baru muncul pelan di atas yang lama (setelah judul), yang lama baru hilang
-                    // sesudahnya. Jadi tidak ada momen latar menipis di tengah transisi.
-                    val ms = crossfadeBgMs(crossfadeFadeMs)
-                    fadeIn(tween(ms, delayMillis = XFADE_COVER_DELAY_MS, easing = XFadeEasing)) togetherWith
-                            fadeOut(tween(1, delayMillis = XFADE_COVER_DELAY_MS + ms)) using
-                            SizeTransform(clip = false)
-                } else {
-                    fadeIn(tween(SONG_CHANGE_BG_MS, easing = FastOutSlowInEasing)) togetherWith
-                            fadeOut(tween(SONG_CHANGE_BG_MS, easing = FastOutSlowInEasing)) using
-                            SizeTransform(clip = false)
-                }
-            },
-            label = "nowPlayingBackground",
-            // Blur dipasang sekali di grup (bukan di tiap gambar) supaya saat dua latar tampil
-            // bersamaan hanya ada satu proses blur per frame.
-            modifier = Modifier.fillMaxWidth().height(640.dp).blur(60.dp)
-        ) { s ->
-            AsyncImage(
-                model = s.thumbnailUrl,
-                contentDescription = null,
-                contentScale = ContentScale.Crop,
-                colorFilter = glowFilter,
+        } else {
+
+            // Latar: cover diperbesar, diburamkan, dibuat lebih terang dan pekat warnanya,
+            // lalu memudar ke warna background di sekitar judul lagu.
+            val glowFilter = remember {
+                ColorFilter.colorMatrix(
+                    ColorMatrix().apply {
+                        setToSaturation(1.6f)
+                        timesAssign(
+                            ColorMatrix(
+                                floatArrayOf(
+                                    1.4f, 0f, 0f, 0f, 0f,
+                                    0f, 1.4f, 0f, 0f, 0f,
+                                    0f, 0f, 1.4f, 0f, 0f,
+                                    0f, 0f, 0f, 1f, 0f
+                                )
+                            )
+                        )
+                    }
+                )
+            }
+            // Saat lagu berganti, latar lama memudar pelan sambil latar baru muncul (crossfade),
+            // jadi warna di belakang berpindah halus seperti di Apple Music.
+            AnimatedContent(
+                targetState = song,
+                contentKey = { it.url },
+                transitionSpec = {
+                    if (isCrossfading) {
+                        // Latar baru muncul pelan di atas yang lama (setelah judul), yang lama baru hilang
+                        // sesudahnya. Jadi tidak ada momen latar menipis di tengah transisi.
+                        val ms = crossfadeBgMs(crossfadeFadeMs)
+                        fadeIn(tween(ms, delayMillis = XFADE_COVER_DELAY_MS, easing = XFadeEasing)) togetherWith
+                                fadeOut(tween(1, delayMillis = XFADE_COVER_DELAY_MS + ms)) using
+                                SizeTransform(clip = false)
+                    } else {
+                        fadeIn(tween(SONG_CHANGE_BG_MS, easing = FastOutSlowInEasing)) togetherWith
+                                fadeOut(tween(SONG_CHANGE_BG_MS, easing = FastOutSlowInEasing)) using
+                                SizeTransform(clip = false)
+                    }
+                },
+                label = "nowPlayingBackground",
+                // Blur dipasang sekali di grup (bukan di tiap gambar) supaya saat dua latar tampil
+                // bersamaan hanya ada satu proses blur per frame.
+                modifier = Modifier.fillMaxWidth().height(640.dp).blur(60.dp)
+            ) { s ->
+                AsyncImage(
+                    model = s.thumbnailUrl,
+                    contentDescription = null,
+                    contentScale = ContentScale.Crop,
+                    colorFilter = glowFilter,
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .height(640.dp)
+                )
+            }
+            Box(
                 modifier = Modifier
                     .fillMaxWidth()
                     .height(640.dp)
+                    .background(
+                        Brush.verticalGradient(
+                            0f to Color.Transparent,
+                            0.5f to Sonora.Background.copy(alpha = 0.35f),
+                            0.85f to Sonora.Background,
+                            1f to Sonora.Background
+                        )
+                    )
             )
-        }
-        Box(
-            modifier = Modifier
-                .fillMaxWidth()
-                .height(640.dp)
-                .background(
-                    Brush.verticalGradient(
-                        0f to Color.Transparent,
-                        0.5f to Sonora.Background.copy(alpha = 0.35f),
-                        0.85f to Sonora.Background,
-                        1f to Sonora.Background
-                    )
-                )
-        )
 
-        Column(
-            modifier = Modifier
-                .fillMaxSize()
-                .statusBarsPadding()
-                .padding(horizontal = 24.dp),
-            horizontalAlignment = Alignment.CenterHorizontally
-        ) {
-            // Bar atas: kembali | judul | suka
-            Box(modifier = Modifier.fillMaxWidth().padding(top = 8.dp)) {
-                RoundButton(
-                    onClick = onBack,
-                    modifier = Modifier.align(Alignment.CenterStart)
-                ) {
-                    Icon(
-                        imageVector = AppIcons.BackArrow,
-                        contentDescription = "Kembali",
-                        tint = Color.White,
-                        modifier = Modifier.size(20.dp)
-                    )
-                }
-                Column(
-                    modifier = Modifier
-                        .align(Alignment.Center)
-                        .padding(horizontal = 56.dp),
-                    horizontalAlignment = Alignment.CenterHorizontally
-                ) {
-                    Text(
-                        text = "SEDANG DIPUTAR",
-                        fontSize = 12.sp,
-                        letterSpacing = 0.8.sp,
-                        color = Color.White.copy(alpha = 0.85f),
-                        maxLines = 1
-                    )
-                    state.sourceLabel?.let { source ->
+            Column(
+                modifier = Modifier
+                    .fillMaxSize()
+                    .statusBarsPadding()
+                    .padding(horizontal = 24.dp),
+                horizontalAlignment = Alignment.CenterHorizontally
+            ) {
+                // Bar atas: kembali | judul | suka
+                Box(modifier = Modifier.fillMaxWidth().padding(top = 8.dp)) {
+                    RoundButton(
+                        onClick = onBack,
+                        modifier = Modifier.align(Alignment.CenterStart)
+                    ) {
+                        Icon(
+                            imageVector = AppIcons.BackArrow,
+                            contentDescription = "Kembali",
+                            tint = Color.White,
+                            modifier = Modifier.size(20.dp)
+                        )
+                    }
+                    Column(
+                        modifier = Modifier
+                            .align(Alignment.Center)
+                            .padding(horizontal = 56.dp),
+                        horizontalAlignment = Alignment.CenterHorizontally
+                    ) {
                         Text(
-                            text = source,
-                            fontSize = 16.sp,
-                            fontWeight = FontWeight.SemiBold,
-                            maxLines = 1,
-                            overflow = TextOverflow.Clip,
-                            modifier = Modifier.basicMarquee(iterations = Int.MAX_VALUE),
-                            textAlign = TextAlign.Center
+                            text = "SEDANG DIPUTAR",
+                            fontSize = 12.sp,
+                            letterSpacing = 0.8.sp,
+                            color = Color.White.copy(alpha = 0.85f),
+                            maxLines = 1
+                        )
+                        state.sourceLabel?.let { source ->
+                            Text(
+                                text = source,
+                                fontSize = 16.sp,
+                                fontWeight = FontWeight.SemiBold,
+                                maxLines = 1,
+                                overflow = TextOverflow.Clip,
+                                modifier = Modifier.basicMarquee(iterations = Int.MAX_VALUE),
+                                textAlign = TextAlign.Center
+                            )
+                        }
+                    }
+                    RoundButton(
+                        onClick = { libraryViewModel.toggleLike(song) },
+                        modifier = Modifier.align(Alignment.CenterEnd)
+                    ) {
+                        Icon(
+                            imageVector = if (isLiked) AppIcons.HeartFilled else AppIcons.Heart,
+                            contentDescription = "Suka",
+                            tint = if (isLiked) HeartColor else Color.White,
+                            modifier = Modifier.size(22.dp)
                         )
                     }
                 }
-                RoundButton(
-                    onClick = { libraryViewModel.toggleLike(song) },
-                    modifier = Modifier.align(Alignment.CenterEnd)
+
+                // Cover bulat besar; ukurannya menyesuaikan sisa ruang layar
+                BoxWithConstraints(
+                    modifier = Modifier.weight(1f).fillMaxWidth().padding(vertical = 16.dp),
+                    contentAlignment = Alignment.Center
                 ) {
-                    Icon(
-                        imageVector = if (isLiked) AppIcons.HeartFilled else AppIcons.Heart,
-                        contentDescription = "Suka",
-                        tint = if (isLiked) HeartColor else Color.White,
-                        modifier = Modifier.size(22.dp)
-                    )
-                }
-            }
+                    val side = minOf(maxWidth * 0.9f, maxHeight)
+                    val sidePx = with(LocalDensity.current) { side.toPx() }
+                    // Tombol di tepi cover muncul di akhir penerbangan cover, tergambar di atas cover (lihat CoverSharedTransition)
+                    val edgeMoreProgress = rememberCoverEdgeProgress(0)
+                    val edgePlaylistProgress = rememberCoverEdgeProgress(1)
+                    val edgeQueueProgress = rememberCoverEdgeProgress(2)
+                    // Geser cover: kanan ke kiri = lagu berikutnya, kiri ke kanan = lagu sebelumnya. Cover
+                    // lagu tujuan ikut terlihat masuk dari sisi layar mengikuti jari (seperti carousel). Dilepas cukup jauh /
+                    // cukup cepat -> meluncur penuh ke lagu tujuan; kalau belum -> kembali ke tengah.
+                    val nextSong = state.nextSong
+                    val previousSong = state.previousSong
+                    val hasNextSong by rememberUpdatedState(nextSong != null)
+                    val hasPreviousSong by rememberUpdatedState(previousSong != null)
+                    val currentUrl by rememberUpdatedState(song.url)
+                    val spacingPx = sidePx + with(LocalDensity.current) { 24.dp.toPx() }
+                    var coverDragX by remember { mutableFloatStateOf(0f) }
+                    var committedFromUrl by remember { mutableStateOf<String?>(null) }
 
-            // Cover bulat besar; ukurannya menyesuaikan sisa ruang layar
-            BoxWithConstraints(
-                modifier = Modifier.weight(1f).fillMaxWidth().padding(vertical = 16.dp),
-                contentAlignment = Alignment.Center
-            ) {
-                val side = minOf(maxWidth * 0.9f, maxHeight)
-                val sidePx = with(LocalDensity.current) { side.toPx() }
-                // Tombol di tepi cover muncul di akhir penerbangan cover, tergambar di atas cover (lihat CoverSharedTransition)
-                val edgeMoreProgress = rememberCoverEdgeProgress(0)
-                val edgePlaylistProgress = rememberCoverEdgeProgress(1)
-                val edgeQueueProgress = rememberCoverEdgeProgress(2)
-                // Geser cover: kanan ke kiri = lagu berikutnya, kiri ke kanan = lagu sebelumnya. Cover
-                // lagu tujuan ikut terlihat masuk dari sisi layar mengikuti jari (seperti carousel). Dilepas cukup jauh /
-                // cukup cepat -> meluncur penuh ke lagu tujuan; kalau belum -> kembali ke tengah.
-                val nextSong = state.nextSong
-                val previousSong = state.previousSong
-                val hasNextSong by rememberUpdatedState(nextSong != null)
-                val hasPreviousSong by rememberUpdatedState(previousSong != null)
-                val currentUrl by rememberUpdatedState(song.url)
-                val spacingPx = sidePx + with(LocalDensity.current) { 24.dp.toPx() }
-                var coverDragX by remember { mutableFloatStateOf(0f) }
-                var committedFromUrl by remember { mutableStateOf<String?>(null) }
+                    // Ketuk dua kali cover = suka (selalu aktif). Nilai terbaru dibaca lewat
+                    // rememberUpdatedState karena pointerInput(Unit) tidak dibuat ulang saat lagu berubah.
+                    val currentSong by rememberUpdatedState(song)
+                    val currentIsLiked by rememberUpdatedState(isLiked)
+                    val haptic = LocalHapticFeedback.current
+                    var heartBurst by remember { mutableStateOf(HeartBurst()) }
+                    var swipeCommitting by remember { mutableStateOf(false) }
 
-                // Ketuk dua kali cover = suka (selalu aktif). Nilai terbaru dibaca lewat
-                // rememberUpdatedState karena pointerInput(Unit) tidak dibuat ulang saat lagu berubah.
-                val currentSong by rememberUpdatedState(song)
-                val currentIsLiked by rememberUpdatedState(isLiked)
-                val haptic = LocalHapticFeedback.current
-                var heartBurst by remember { mutableStateOf(HeartBurst()) }
-                var swipeCommitting by remember { mutableStateOf(false) }
+                    // Setelah lagu berganti lewat geseran, cover baru sudah tepat di tengah: reset posisi geser
+                    LaunchedEffect(song.url) {
+                        coverDragX = 0f
+                        committedFromUrl = null
+                    }
+                    // Selama menunggu lagu berganti, posisi tetap di sisi tujuan; begitu lagu berganti
+                    // posisi langsung 0 (di frame yang sama) supaya tidak ada kedipan.
+                    fun shiftX(): Float =
+                        if (committedFromUrl != null && song.url != committedFromUrl) 0f else coverDragX
 
-                // Setelah lagu berganti lewat geseran, cover baru sudah tepat di tengah: reset posisi geser
-                LaunchedEffect(song.url) {
-                    coverDragX = 0f
-                    committedFromUrl = null
-                }
-                // Selama menunggu lagu berganti, posisi tetap di sisi tujuan; begitu lagu berganti
-                // posisi langsung 0 (di frame yang sama) supaya tidak ada kedipan.
-                fun shiftX(): Float =
-                    if (committedFromUrl != null && song.url != committedFromUrl) 0f else coverDragX
-
-                Box(
-                    modifier = Modifier
-                        .size(side)
-                        .pointerInput(Unit) {
-                            detectTapGestures(onDoubleTap = {
-                                // Belum disukai -> jadi favorit (hati utuh); sudah disukai -> batal
-                                // favorit (hati retak terbelah dua)
-                                val willLike = !currentIsLiked
-                                libraryViewModel.toggleLike(currentSong)
-                                heartBurst = HeartBurst(id = heartBurst.id + 1, liked = willLike)
-                                haptic.performHapticFeedback(HapticFeedbackType.LongPress)
-                            })
-                        }
-                        .draggable(
-                            orientation = Orientation.Horizontal,
-                            state = rememberDraggableState { delta ->
-                                if (swipeCommitting) return@rememberDraggableState
-                                val target = coverDragX + delta
-                                // Tidak ada lagu di arah itu: geseran terasa berat dan tidak menampilkan apa-apa
-                                val hasTarget = if (target < 0f) hasNextSong else hasPreviousSong
-                                val factor = if (hasTarget) 1f else 0.25f
-                                coverDragX = (coverDragX + delta * factor).coerceIn(-spacingPx, spacingPx)
-                            },
-                            onDragStopped = { velocity ->
-                                if (swipeCommitting) return@draggable
-                                val dx = coverDragX
-                                val goingNext = dx < 0f
-                                val hasTarget = if (goingNext) hasNextSong else hasPreviousSong
-                                val farEnough = abs(dx) > spacingPx * 0.3f
-                                val fastEnough = abs(velocity) > 1200f && velocity * dx > 0f && abs(dx) > spacingPx * 0.08f
-                                if (hasTarget && (farEnough || fastEnough)) {
-                                    swipeCommitting = true
-                                    val startUrl = currentUrl
-                                    committedFromUrl = startUrl
-                                    animate(
-                                        initialValue = coverDragX,
-                                        targetValue = if (goingNext) -spacingPx else spacingPx,
-                                        animationSpec = tween(180, easing = FastOutSlowInEasing)
-                                    ) { value, _ -> coverDragX = value }
-                                    if (goingNext) viewModel.next() else viewModel.skipToPrevious()
-                                    val changed = withTimeoutOrNull(1_500) {
-                                        snapshotFlow { currentUrl }.first { it != startUrl }
-                                    }
-                                    if (changed == null) {
-                                        // Lagu tidak berganti (mis. gagal): kembalikan cover ke tengah
-                                        committedFromUrl = null
+                    Box(
+                        modifier = Modifier
+                            .size(side)
+                            .pointerInput(Unit) {
+                                detectTapGestures(onDoubleTap = {
+                                    // Belum disukai -> jadi favorit (hati utuh); sudah disukai -> batal
+                                    // favorit (hati retak terbelah dua)
+                                    val willLike = !currentIsLiked
+                                    libraryViewModel.toggleLike(currentSong)
+                                    heartBurst = HeartBurst(id = heartBurst.id + 1, liked = willLike)
+                                    haptic.performHapticFeedback(HapticFeedbackType.LongPress)
+                                })
+                            }
+                            .draggable(
+                                orientation = Orientation.Horizontal,
+                                state = rememberDraggableState { delta ->
+                                    if (swipeCommitting) return@rememberDraggableState
+                                    val target = coverDragX + delta
+                                    // Tidak ada lagu di arah itu: geseran terasa berat dan tidak menampilkan apa-apa
+                                    val hasTarget = if (target < 0f) hasNextSong else hasPreviousSong
+                                    val factor = if (hasTarget) 1f else 0.25f
+                                    coverDragX = (coverDragX + delta * factor).coerceIn(-spacingPx, spacingPx)
+                                },
+                                onDragStopped = { velocity ->
+                                    if (swipeCommitting) return@draggable
+                                    val dx = coverDragX
+                                    val goingNext = dx < 0f
+                                    val hasTarget = if (goingNext) hasNextSong else hasPreviousSong
+                                    val farEnough = abs(dx) > spacingPx * 0.3f
+                                    val fastEnough = abs(velocity) > 1200f && velocity * dx > 0f && abs(dx) > spacingPx * 0.08f
+                                    if (hasTarget && (farEnough || fastEnough)) {
+                                        swipeCommitting = true
+                                        val startUrl = currentUrl
+                                        committedFromUrl = startUrl
+                                        animate(
+                                            initialValue = coverDragX,
+                                            targetValue = if (goingNext) -spacingPx else spacingPx,
+                                            animationSpec = tween(180, easing = FastOutSlowInEasing)
+                                        ) { value, _ -> coverDragX = value }
+                                        if (goingNext) viewModel.next() else viewModel.skipToPrevious()
+                                        val changed = withTimeoutOrNull(1_500) {
+                                            snapshotFlow { currentUrl }.first { it != startUrl }
+                                        }
+                                        if (changed == null) {
+                                            // Lagu tidak berganti (mis. gagal): kembalikan cover ke tengah
+                                            committedFromUrl = null
+                                            animate(
+                                                initialValue = coverDragX,
+                                                targetValue = 0f,
+                                                animationSpec = tween(320, easing = FastOutSlowInEasing)
+                                            ) { value, _ -> coverDragX = value }
+                                        }
+                                        swipeCommitting = false
+                                    } else {
                                         animate(
                                             initialValue = coverDragX,
                                             targetValue = 0f,
                                             animationSpec = tween(320, easing = FastOutSlowInEasing)
                                         ) { value, _ -> coverDragX = value }
                                     }
-                                    swipeCommitting = false
-                                } else {
-                                    animate(
-                                        initialValue = coverDragX,
-                                        targetValue = 0f,
-                                        animationSpec = tween(320, easing = FastOutSlowInEasing)
-                                    ) { value, _ -> coverDragX = value }
                                 }
-                            }
-                        )
-                ) {
-                    Box(
-                        modifier = Modifier
-                            .fillMaxSize()
-                            .graphicsLayer { translationX = shiftX() }
+                            )
                     ) {
-                        // Cover lagu tujuan: berikutnya masuk dari kanan (geser ke kiri), sebelumnya dari kiri
-                        SwipeCoverPeek(
-                            thumbnailUrl = nextSong?.thumbnailUrl,
-                            visible = nextSong != null,
-                            offsetPx = spacingPx,
-                            shown = { shiftX() < 0f }
-                        )
-                        SwipeCoverPeek(
-                            thumbnailUrl = previousSong?.thumbnailUrl,
-                            visible = previousSong != null,
-                            offsetPx = -spacingPx,
-                            shown = { shiftX() > 0f }
-                        )
+                        Box(
+                            modifier = Modifier
+                                .fillMaxSize()
+                                .graphicsLayer { translationX = shiftX() }
+                        ) {
+                            // Cover lagu tujuan: berikutnya masuk dari kanan (geser ke kiri), sebelumnya dari kiri
+                            SwipeCoverPeek(
+                                thumbnailUrl = nextSong?.thumbnailUrl,
+                                visible = nextSong != null,
+                                offsetPx = spacingPx,
+                                shown = { shiftX() < 0f }
+                            )
+                            SwipeCoverPeek(
+                                thumbnailUrl = previousSong?.thumbnailUrl,
+                                visible = previousSong != null,
+                                offsetPx = -spacingPx,
+                                shown = { shiftX() > 0f }
+                            )
 
-                        // Cover lama mengecil sedikit sambil memudar, cover baru membesar dari ukuran
-                        // sedikit lebih kecil sambil muncul, bukan langsung berganti. Kalau pergantian
-                        // berasal dari geseran, tidak ada animasi tambahan (geserannya sudah animasi).
-                        AnimatedContent(
-                            targetState = song,
-                            contentKey = { it.url },
-                            transitionSpec = {
-                                if (committedFromUrl != null) {
-                                    EnterTransition.None togetherWith ExitTransition.None
-                                } else if (isCrossfading) {
-                                    // Berurutan, bukan bertumpuk: cover lama mengecil sambil memudar sampai
-                                    // hilang, BARU cover baru muncul sambil membesar. Kalau keduanya tampil
-                                    // bersamaan, yang baru (lebih kecil) terlihat di dalam lingkaran yang
-                                    // lama dan tampak seperti bingkai.
-                                    val half = crossfadeCoverMs(crossfadeFadeMs) / 2
-                                    (fadeIn(tween(half, delayMillis = XFADE_COVER_DELAY_MS + half, easing = XFadeEasing)) +
-                                            scaleIn(
-                                                initialScale = XFADE_COVER_SCALE,
-                                                animationSpec = tween(half, delayMillis = XFADE_COVER_DELAY_MS + half, easing = XFadeEasing)
-                                            )) togetherWith
-                                            (fadeOut(tween(half, delayMillis = XFADE_COVER_DELAY_MS, easing = XFadeEasing)) +
-                                                    scaleOut(
-                                                        targetScale = XFADE_COVER_SCALE,
-                                                        animationSpec = tween(half, delayMillis = XFADE_COVER_DELAY_MS, easing = XFadeEasing)
-                                                    )) using
-                                            SizeTransform(clip = false)
-                                } else {
-                                    (fadeIn(tween(SONG_CHANGE_COVER_MS, delayMillis = 80, easing = FastOutSlowInEasing)) +
-                                            scaleIn(
-                                                initialScale = 0.9f,
-                                                animationSpec = tween(SONG_CHANGE_COVER_MS, easing = FastOutSlowInEasing)
-                                            )) togetherWith
-                                            (fadeOut(tween(SONG_CHANGE_COVER_MS, easing = FastOutSlowInEasing)) +
-                                                    scaleOut(
-                                                        targetScale = 0.94f,
-                                                        animationSpec = tween(SONG_CHANGE_COVER_MS, easing = FastOutSlowInEasing)
-                                                    )) using
-                                            SizeTransform(clip = false)
-                                }
-                            },
-                            label = "nowPlayingCover",
-                            modifier = Modifier.fillMaxSize()
-                        ) { s ->
-                            Box(modifier = Modifier.fillMaxSize()) {
-                                AsyncImage(
-                                    model = s.thumbnailUrl,
-                                    contentDescription = null,
-                                    contentScale = ContentScale.Crop,
-                                    modifier = Modifier
-                                        .fillMaxSize()
-                                        // Cover mengecil (sampai 65%) mengikuti geseran ke bawah
-                                        .coverDragShrink { 1f - 0.35f * dragProgress() }
-                                        .coverSharedElement(s.url)
-                                        .clip(CoverMorphShape)
-                                        .background(Sonora.SurfaceHigh)
-                                        .border(1.dp, Color.White.copy(alpha = 0.12f), CoverMorphShape)
-                                )
-                                // Tombol kecil tepat di garis tepi cover (pusat tombol di keliling lingkaran),
-                                // ikut beranimasi bersama cover. Tambah ke playlist di sudut 45° kanan bawah,
-                                // titik tiga (menu lagu) di atasnya dan antrean di bawahnya, masing-masing
-                                // berjarak satu tombol + celah sepanjang busur.
-                                val radius = side.value / 2f
-                                val halfButton = 22f // setengah ukuran RoundButton (44 dp)
-                                val playlistAngle = (Math.PI / 4).toFloat()
-                                val gapAngle = 2f * asin(((44f + 8f) / 2f / radius).coerceAtMost(1f))
-                                val moreAngle = playlistAngle - gapAngle
-                                val queueAngle = playlistAngle + gapAngle
+                            // Cover lama mengecil sedikit sambil memudar, cover baru membesar dari ukuran
+                            // sedikit lebih kecil sambil muncul, bukan langsung berganti. Kalau pergantian
+                            // berasal dari geseran, tidak ada animasi tambahan (geserannya sudah animasi).
+                            AnimatedContent(
+                                targetState = song,
+                                contentKey = { it.url },
+                                transitionSpec = {
+                                    if (committedFromUrl != null) {
+                                        EnterTransition.None togetherWith ExitTransition.None
+                                    } else if (isCrossfading) {
+                                        // Berurutan, bukan bertumpuk: cover lama mengecil sambil memudar sampai
+                                        // hilang, BARU cover baru muncul sambil membesar. Kalau keduanya tampil
+                                        // bersamaan, yang baru (lebih kecil) terlihat di dalam lingkaran yang
+                                        // lama dan tampak seperti bingkai.
+                                        val half = crossfadeCoverMs(crossfadeFadeMs) / 2
+                                        (fadeIn(tween(half, delayMillis = XFADE_COVER_DELAY_MS + half, easing = XFadeEasing)) +
+                                                scaleIn(
+                                                    initialScale = XFADE_COVER_SCALE,
+                                                    animationSpec = tween(half, delayMillis = XFADE_COVER_DELAY_MS + half, easing = XFadeEasing)
+                                                )) togetherWith
+                                                (fadeOut(tween(half, delayMillis = XFADE_COVER_DELAY_MS, easing = XFadeEasing)) +
+                                                        scaleOut(
+                                                            targetScale = XFADE_COVER_SCALE,
+                                                            animationSpec = tween(half, delayMillis = XFADE_COVER_DELAY_MS, easing = XFadeEasing)
+                                                        )) using
+                                                SizeTransform(clip = false)
+                                    } else {
+                                        (fadeIn(tween(SONG_CHANGE_COVER_MS, delayMillis = 80, easing = FastOutSlowInEasing)) +
+                                                scaleIn(
+                                                    initialScale = 0.9f,
+                                                    animationSpec = tween(SONG_CHANGE_COVER_MS, easing = FastOutSlowInEasing)
+                                                )) togetherWith
+                                                (fadeOut(tween(SONG_CHANGE_COVER_MS, easing = FastOutSlowInEasing)) +
+                                                        scaleOut(
+                                                            targetScale = 0.94f,
+                                                            animationSpec = tween(SONG_CHANGE_COVER_MS, easing = FastOutSlowInEasing)
+                                                        )) using
+                                                SizeTransform(clip = false)
+                                    }
+                                },
+                                label = "nowPlayingCover",
+                                modifier = Modifier.fillMaxSize()
+                            ) { s ->
+                                Box(modifier = Modifier.fillMaxSize()) {
+                                    AsyncImage(
+                                        model = s.thumbnailUrl,
+                                        contentDescription = null,
+                                        contentScale = ContentScale.Crop,
+                                        modifier = Modifier
+                                            .fillMaxSize()
+                                            // Cover mengecil (sampai 65%) mengikuti geseran ke bawah
+                                            .coverDragShrink { 1f - 0.35f * dragProgress() }
+                                            .coverSharedElement(s.url)
+                                            .clip(CoverMorphShape)
+                                            .background(Sonora.SurfaceHigh)
+                                            .border(1.dp, Color.White.copy(alpha = 0.12f), CoverMorphShape)
+                                    )
+                                    // Tombol kecil tepat di garis tepi cover (pusat tombol di keliling lingkaran),
+                                    // ikut beranimasi bersama cover. Tambah ke playlist di sudut 45° kanan bawah,
+                                    // titik tiga (menu lagu) di atasnya dan antrean di bawahnya, masing-masing
+                                    // berjarak satu tombol + celah sepanjang busur.
+                                    val radius = side.value / 2f
+                                    val halfButton = 22f // setengah ukuran RoundButton (44 dp)
+                                    val playlistAngle = (Math.PI / 4).toFloat()
+                                    val gapAngle = 2f * asin(((44f + 8f) / 2f / radius).coerceAtMost(1f))
+                                    val moreAngle = playlistAngle - gapAngle
+                                    val queueAngle = playlistAngle + gapAngle
 
-                                RoundButton(
-                                    onClick = { onOpenMenu(s) },
-                                    modifier = Modifier
-                                        .align(Alignment.TopStart)
-                                        .offset(
-                                            x = (radius + radius * cos(moreAngle) - halfButton).dp,
-                                            y = (radius + radius * sin(moreAngle) - halfButton).dp
+                                    RoundButton(
+                                        onClick = { onOpenMenu(s) },
+                                        modifier = Modifier
+                                            .align(Alignment.TopStart)
+                                            .offset(
+                                                x = (radius + radius * cos(moreAngle) - halfButton).dp,
+                                                y = (radius + radius * sin(moreAngle) - halfButton).dp
+                                            )
+                                            .coverEdgeOverlay()
+                                            .coverEdgePop(edgeMoreProgress) { 1f - (dragProgress() / 0.24f).coerceIn(0f, 1f) }
+                                    ) {
+                                        Icon(
+                                            imageVector = AppIcons.MoreVert,
+                                            contentDescription = "Opsi",
+                                            tint = Color.White,
+                                            modifier = Modifier.size(22.dp)
                                         )
-                                        .coverEdgeOverlay()
-                                        .coverEdgePop(edgeMoreProgress) { 1f - (dragProgress() / 0.24f).coerceIn(0f, 1f) }
-                                ) {
-                                    Icon(
-                                        imageVector = AppIcons.MoreVert,
-                                        contentDescription = "Opsi",
-                                        tint = Color.White,
-                                        modifier = Modifier.size(22.dp)
-                                    )
-                                }
-                                RoundButton(
-                                    onClick = { showAddDialog = true },
-                                    modifier = Modifier
-                                        .align(Alignment.TopStart)
-                                        .offset(
-                                            x = (radius + radius * cos(playlistAngle) - halfButton).dp,
-                                            y = (radius + radius * sin(playlistAngle) - halfButton).dp
+                                    }
+                                    RoundButton(
+                                        onClick = { showAddDialog = true },
+                                        modifier = Modifier
+                                            .align(Alignment.TopStart)
+                                            .offset(
+                                                x = (radius + radius * cos(playlistAngle) - halfButton).dp,
+                                                y = (radius + radius * sin(playlistAngle) - halfButton).dp
+                                            )
+                                            .coverEdgeOverlay()
+                                            .coverEdgePop(edgePlaylistProgress) { 1f - (dragProgress() / 0.24f).coerceIn(0f, 1f) }
+                                    ) {
+                                        Icon(
+                                            imageVector = AppIcons.PlaylistAdd,
+                                            contentDescription = "Tambah ke playlist",
+                                            tint = Color.White,
+                                            modifier = Modifier.size(20.dp)
                                         )
-                                        .coverEdgeOverlay()
-                                        .coverEdgePop(edgePlaylistProgress) { 1f - (dragProgress() / 0.24f).coerceIn(0f, 1f) }
-                                ) {
-                                    Icon(
-                                        imageVector = AppIcons.PlaylistAdd,
-                                        contentDescription = "Tambah ke playlist",
-                                        tint = Color.White,
-                                        modifier = Modifier.size(20.dp)
-                                    )
-                                }
-                                // Antrean: tombol ketiga, melanjutkan lengkungan ke bawah
-                                RoundButton(
-                                    onClick = { showQueue = true },
-                                    modifier = Modifier
-                                        .align(Alignment.TopStart)
-                                        .offset(
-                                            x = (radius + radius * cos(queueAngle) - halfButton).dp,
-                                            y = (radius + radius * sin(queueAngle) - halfButton).dp
+                                    }
+                                    // Antrean: tombol ketiga, melanjutkan lengkungan ke bawah
+                                    RoundButton(
+                                        onClick = { showQueue = true },
+                                        modifier = Modifier
+                                            .align(Alignment.TopStart)
+                                            .offset(
+                                                x = (radius + radius * cos(queueAngle) - halfButton).dp,
+                                                y = (radius + radius * sin(queueAngle) - halfButton).dp
+                                            )
+                                            .coverEdgeOverlay()
+                                            .coverEdgePop(edgeQueueProgress) { 1f - (dragProgress() / 0.24f).coerceIn(0f, 1f) }
+                                    ) {
+                                        Icon(
+                                            imageVector = AppIcons.Queue,
+                                            contentDescription = "Antrean",
+                                            tint = Color.White,
+                                            modifier = Modifier.size(20.dp)
                                         )
-                                        .coverEdgeOverlay()
-                                        .coverEdgePop(edgeQueueProgress) { 1f - (dragProgress() / 0.24f).coerceIn(0f, 1f) }
-                                ) {
-                                    Icon(
-                                        imageVector = AppIcons.Queue,
-                                        contentDescription = "Antrean",
-                                        tint = Color.White,
-                                        modifier = Modifier.size(20.dp)
-                                    )
+                                    }
                                 }
                             }
                         }
                     }
+                    // Hati yang muncul di tengah cover setelah diketuk dua kali
+                    DoubleTapHeartBurst(burst = heartBurst, modifier = Modifier.size(side))
                 }
-                // Hati yang muncul di tengah cover setelah diketuk dua kali
-                DoubleTapHeartBurst(burst = heartBurst, modifier = Modifier.size(side))
-            }
 
-            // Judul dan artis: yang lama memudar sambil naik sedikit, yang baru muncul dari bawah
-            AnimatedContent(
-                targetState = song,
-                contentKey = { it.url },
-                transitionSpec = {
-                    if (isCrossfading) {
-                        // Saat crossfade: judul dan artis lama naik sambil memudar (tanpa mengecil), lalu
-                        // yang baru muncul dari bawah begitu yang lama selesai. Cover menyusul sesudahnya.
-                        val enterDelay = XFADE_TEXT_EXIT_DELAY_MS + XFADE_TEXT_EXIT_MS
-                        (fadeIn(tween(XFADE_TEXT_ENTER_MS, delayMillis = enterDelay, easing = FastOutSlowInEasing)) +
-                                slideInVertically(
-                                    tween(XFADE_TEXT_ENTER_MS, delayMillis = enterDelay, easing = FastOutSlowInEasing)
-                                ) { it / 3 }) togetherWith
-                                (fadeOut(
-                                    tween(XFADE_TEXT_EXIT_MS, delayMillis = XFADE_TEXT_EXIT_DELAY_MS, easing = FastOutSlowInEasing)
-                                ) +
-                                        slideOutVertically(
-                                            tween(XFADE_TEXT_EXIT_MS, delayMillis = XFADE_TEXT_EXIT_DELAY_MS, easing = FastOutSlowInEasing)
-                                        ) { -(it * XFADE_TEXT_RISE).toInt() }) using
-                                SizeTransform(clip = false)
-                    } else {
-                        // Ganti lagu biasa: jeda 120 ms
-                        (fadeIn(tween(SONG_CHANGE_TEXT_MS, delayMillis = 120, easing = FastOutSlowInEasing)) +
-                                slideInVertically(
-                                    tween(SONG_CHANGE_TEXT_MS, delayMillis = 120, easing = FastOutSlowInEasing)
-                                ) { it / 3 }) togetherWith
-                                (fadeOut(tween(SONG_CHANGE_TEXT_MS / 2, easing = FastOutSlowInEasing)) +
-                                        slideOutVertically(
-                                            tween(SONG_CHANGE_TEXT_MS, easing = FastOutSlowInEasing)
-                                        ) { -it / 3 }) using
-                                SizeTransform(clip = false)
-                    }
-                },
-                label = "nowPlayingTitle",
-                modifier = Modifier.fillMaxWidth()
-            ) { s ->
-                Column(
-                    modifier = Modifier.fillMaxWidth(),
-                    horizontalAlignment = Alignment.CenterHorizontally
-                ) {
-                    Text(
-                        text = s.title,
-                        fontFamily = outfitFamily(),
-                        fontSize = 26.sp,
-                        fontWeight = FontWeight.Medium,
-                        maxLines = 1,
-                        overflow = TextOverflow.Clip,
-                        modifier = Modifier.basicMarquee(iterations = Int.MAX_VALUE),
-                        textAlign = TextAlign.Center
-                    )
-                    Spacer(Modifier.height(4.dp))
-                    Text(
-                        text = if (s.url == song.url) displayArtist else s.artist,
-                        fontSize = 15.sp,
-                        color = inactive,
-                        maxLines = 1,
-                        overflow = TextOverflow.Clip,
-                        modifier = Modifier
-                            .clickable {
-                                if (artistNames.size == 1) onOpenArtist(artistNames[0]) else showArtistPicker = true
-                            }
-                            .basicMarquee(iterations = Int.MAX_VALUE),
-                        textAlign = TextAlign.Center
-                    )
-                }
-            }
-            state.error?.let {
-                Spacer(Modifier.height(6.dp))
-                Text(text = it, fontSize = 13.sp, color = Color(0xFFFF6B6B), textAlign = TextAlign.Center)
-            }
-
-            Spacer(Modifier.height(8.dp))
-
-            LyricsView(
-                lines = lyrics,
-                positionMs = progress.positionMs,
-                onClick = {
-                    lyricsClosedBySwipe = false
-                    lyricsDragY = 0f
-                    showLyrics = true
-                }
-            )
-
-            Spacer(Modifier.height(8.dp))
-
-            ProgressBar(
-                value = sliderValue,
-                crossfading = isCrossfading,
-                enabled = durationMs > 0,
-                onChange = {
-                    if (!isDragging) dragDurationMs = durationMs
-                    isDragging = true
-                    dragValue = it
-                },
-                onFinish = {
-                    if (isDragging) viewModel.seekTo((dragValue * dragDurationMs).toLong())
-                    isDragging = false
-                }
-            )
-            PlaybackTimeRow(
-                elapsed = formatTime(shownPositionMs),
-                remaining = "-" + formatTime(remainingMs),
-                crossfading = showCrossfadeLabel,
-                color = inactive
-            )
-
-            Spacer(Modifier.height(20.dp))
-
-            Row(
-                modifier = Modifier.fillMaxWidth(),
-                horizontalArrangement = Arrangement.SpaceBetween,
-                verticalAlignment = Alignment.CenterVertically
-            ) {
-                PlainIconButton(
-                    onClick = viewModel::toggleShuffle,
-                    modifier = Modifier.size(44.dp)
-                ) {
-                    Icon(
-                        imageVector = AppIcons.Shuffle,
-                        contentDescription = "Shuffle",
-                        tint = Color.White.copy(alpha = if (state.shuffleEnabled) 1f else 0.55f),
-                        modifier = Modifier.size(26.dp)
-                    )
-                }
-                PlainIconButton(
-                    onClick = viewModel::previous,
-                    modifier = Modifier.size(56.dp)
-                ) {
-                    Icon(
-                        imageVector = AppIcons.SkipPrevious,
-                        contentDescription = "Sebelumnya",
-                        tint = Color.White,
-                        modifier = Modifier.size(28.dp)
-                    )
-                }
-                PlainIconButton(
-                    onClick = viewModel::togglePlayPause,
-                    modifier = Modifier
-                        .size(64.dp)
-                        .clip(CircleShape)
-                        .background(Color.White)
-                ) {
-                    if (state.isBuffering) {
-                        CircularProgressIndicator(
-                            modifier = Modifier.size(30.dp),
-                            strokeWidth = 3.dp,
-                            color = Color.Black
-                        )
-                    } else {
-                        Icon(
-                            imageVector = if (state.isPlaying) AppIcons.Pause else AppIcons.Play,
-                            contentDescription = if (state.isPlaying) "Pause" else "Play",
-                            tint = Color.Black,
-                            modifier = Modifier.size(30.dp)
-                        )
-                    }
-                }
-                PlainIconButton(
-                    onClick = viewModel::next,
-                    enabled = state.hasNext,
-                    modifier = Modifier
-                        .size(56.dp)
-                        .alpha(if (state.hasNext) 1f else 0.4f)
-                ) {
-                    Icon(
-                        imageVector = AppIcons.SkipNext,
-                        contentDescription = "Berikutnya",
-                        tint = Color.White,
-                        modifier = Modifier.size(28.dp)
-                    )
-                }
-                PlainIconButton(
-                    onClick = viewModel::cycleRepeat,
-                    modifier = Modifier.size(44.dp)
-                ) {
-                    Icon(
-                        imageVector = if (state.repeatMode == RepeatMode.ONE) {
-                            AppIcons.RepeatOne
+                // Judul dan artis: yang lama memudar sambil naik sedikit, yang baru muncul dari bawah
+                AnimatedContent(
+                    targetState = song,
+                    contentKey = { it.url },
+                    transitionSpec = {
+                        if (isCrossfading) {
+                            // Saat crossfade: judul dan artis lama naik sambil memudar (tanpa mengecil), lalu
+                            // yang baru muncul dari bawah begitu yang lama selesai. Cover menyusul sesudahnya.
+                            val enterDelay = XFADE_TEXT_EXIT_DELAY_MS + XFADE_TEXT_EXIT_MS
+                            (fadeIn(tween(XFADE_TEXT_ENTER_MS, delayMillis = enterDelay, easing = FastOutSlowInEasing)) +
+                                    slideInVertically(
+                                        tween(XFADE_TEXT_ENTER_MS, delayMillis = enterDelay, easing = FastOutSlowInEasing)
+                                    ) { it / 3 }) togetherWith
+                                    (fadeOut(
+                                        tween(XFADE_TEXT_EXIT_MS, delayMillis = XFADE_TEXT_EXIT_DELAY_MS, easing = FastOutSlowInEasing)
+                                    ) +
+                                            slideOutVertically(
+                                                tween(XFADE_TEXT_EXIT_MS, delayMillis = XFADE_TEXT_EXIT_DELAY_MS, easing = FastOutSlowInEasing)
+                                            ) { -(it * XFADE_TEXT_RISE).toInt() }) using
+                                    SizeTransform(clip = false)
                         } else {
-                            AppIcons.Repeat
-                        },
-                        contentDescription = "Repeat",
-                        tint = Color.White.copy(alpha = if (state.repeatMode != RepeatMode.OFF) 1f else 0.55f),
-                        modifier = Modifier.size(26.dp)
-                    )
+                            // Ganti lagu biasa: jeda 120 ms
+                            (fadeIn(tween(SONG_CHANGE_TEXT_MS, delayMillis = 120, easing = FastOutSlowInEasing)) +
+                                    slideInVertically(
+                                        tween(SONG_CHANGE_TEXT_MS, delayMillis = 120, easing = FastOutSlowInEasing)
+                                    ) { it / 3 }) togetherWith
+                                    (fadeOut(tween(SONG_CHANGE_TEXT_MS / 2, easing = FastOutSlowInEasing)) +
+                                            slideOutVertically(
+                                                tween(SONG_CHANGE_TEXT_MS, easing = FastOutSlowInEasing)
+                                            ) { -it / 3 }) using
+                                    SizeTransform(clip = false)
+                        }
+                    },
+                    label = "nowPlayingTitle",
+                    modifier = Modifier.fillMaxWidth()
+                ) { s ->
+                    Column(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalAlignment = Alignment.CenterHorizontally
+                    ) {
+                        Text(
+                            text = s.title,
+                            fontFamily = outfitFamily(),
+                            fontSize = 26.sp,
+                            fontWeight = FontWeight.Medium,
+                            maxLines = 1,
+                            overflow = TextOverflow.Clip,
+                            modifier = Modifier.basicMarquee(iterations = Int.MAX_VALUE),
+                            textAlign = TextAlign.Center
+                        )
+                        Spacer(Modifier.height(4.dp))
+                        Text(
+                            text = if (s.url == song.url) displayArtist else s.artist,
+                            fontSize = 15.sp,
+                            color = inactive,
+                            maxLines = 1,
+                            overflow = TextOverflow.Clip,
+                            modifier = Modifier
+                                .clickable {
+                                    if (artistNames.size == 1) onOpenArtist(artistNames[0]) else showArtistPicker = true
+                                }
+                                .basicMarquee(iterations = Int.MAX_VALUE),
+                            textAlign = TextAlign.Center
+                        )
+                    }
                 }
-            }
+                state.error?.let {
+                    Spacer(Modifier.height(6.dp))
+                    Text(text = it, fontSize = 13.sp, color = Color(0xFFFF6B6B), textAlign = TextAlign.Center)
+                }
 
-            Spacer(Modifier.height(28.dp))
-        }
+                Spacer(Modifier.height(8.dp))
+
+                LyricsView(
+                    lines = lyrics,
+                    positionMs = progress.positionMs,
+                    onClick = {
+                        lyricsClosedBySwipe = false
+                        lyricsDragY = 0f
+                        showLyrics = true
+                    }
+                )
+
+                Spacer(Modifier.height(8.dp))
+
+                ProgressBar(
+                    value = sliderValue,
+                    crossfading = isCrossfading,
+                    enabled = durationMs > 0,
+                    onChange = {
+                        if (!isDragging) dragDurationMs = durationMs
+                        isDragging = true
+                        dragValue = it
+                    },
+                    onFinish = {
+                        if (isDragging) viewModel.seekTo((dragValue * dragDurationMs).toLong())
+                        isDragging = false
+                    }
+                )
+                PlaybackTimeRow(
+                    elapsed = formatTime(shownPositionMs),
+                    remaining = "-" + formatTime(remainingMs),
+                    crossfading = showCrossfadeLabel,
+                    color = inactive
+                )
+
+                Spacer(Modifier.height(20.dp))
+
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.SpaceBetween,
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    PlainIconButton(
+                        onClick = viewModel::toggleShuffle,
+                        modifier = Modifier.size(44.dp)
+                    ) {
+                        Icon(
+                            imageVector = AppIcons.Shuffle,
+                            contentDescription = "Shuffle",
+                            tint = Color.White.copy(alpha = if (state.shuffleEnabled) 1f else 0.55f),
+                            modifier = Modifier.size(26.dp)
+                        )
+                    }
+                    PlainIconButton(
+                        onClick = viewModel::previous,
+                        modifier = Modifier.size(56.dp)
+                    ) {
+                        Icon(
+                            imageVector = AppIcons.SkipPrevious,
+                            contentDescription = "Sebelumnya",
+                            tint = Color.White,
+                            modifier = Modifier.size(28.dp)
+                        )
+                    }
+                    PlainIconButton(
+                        onClick = viewModel::togglePlayPause,
+                        modifier = Modifier
+                            .size(64.dp)
+                            .clip(CircleShape)
+                            .background(Color.White)
+                    ) {
+                        if (state.isBuffering) {
+                            CircularProgressIndicator(
+                                modifier = Modifier.size(30.dp),
+                                strokeWidth = 3.dp,
+                                color = Color.Black
+                            )
+                        } else {
+                            Icon(
+                                imageVector = if (state.isPlaying) AppIcons.Pause else AppIcons.Play,
+                                contentDescription = if (state.isPlaying) "Pause" else "Play",
+                                tint = Color.Black,
+                                modifier = Modifier.size(30.dp)
+                            )
+                        }
+                    }
+                    PlainIconButton(
+                        onClick = viewModel::next,
+                        enabled = state.hasNext,
+                        modifier = Modifier
+                            .size(56.dp)
+                            .alpha(if (state.hasNext) 1f else 0.4f)
+                    ) {
+                        Icon(
+                            imageVector = AppIcons.SkipNext,
+                            contentDescription = "Berikutnya",
+                            tint = Color.White,
+                            modifier = Modifier.size(28.dp)
+                        )
+                    }
+                    PlainIconButton(
+                        onClick = viewModel::cycleRepeat,
+                        modifier = Modifier.size(44.dp)
+                    ) {
+                        Icon(
+                            imageVector = if (state.repeatMode == RepeatMode.ONE) {
+                                AppIcons.RepeatOne
+                            } else {
+                                AppIcons.Repeat
+                            },
+                            contentDescription = "Repeat",
+                            tint = Color.White.copy(alpha = if (state.repeatMode != RepeatMode.OFF) 1f else 0.55f),
+                            modifier = Modifier.size(26.dp)
+                        )
+                    }
+                }
+
+                Spacer(Modifier.height(28.dp))
+            }
+        } // akhir cabang gaya Default / Opsi 3
 
         // Lirik penuh (seperti Spotify): muncul saat pratinjau lirik diketuk
         AnimatedVisibility(
@@ -1747,14 +1790,14 @@ private fun SwipeCoverPeek(
 }
 
 /** Satu kali animasi ketuk dua kali: [id] naik tiap ketukan (0 = belum pernah), [liked] = jadi favorit atau batal. */
-private data class HeartBurst(val id: Int = 0, val liked: Boolean = true)
+internal data class HeartBurst(val id: Int = 0, val liked: Boolean = true)
 
 /**
  * Umpan balik ketuk dua kali di tengah cover. Jadi favorit: hati utuh membesar lalu memudar.
  * Batal favorit: hati membesar, lalu retak di tengah dan kedua belahannya terbuka dan jatuh sambil memudar.
  */
 @Composable
-private fun DoubleTapHeartBurst(burst: HeartBurst, modifier: Modifier = Modifier) {
+internal fun DoubleTapHeartBurst(burst: HeartBurst, modifier: Modifier = Modifier) {
     val heartScale = remember { Animatable(0f) }
     val heartAlpha = remember { Animatable(0f) }
     val split = remember { Animatable(0f) }

@@ -14,6 +14,9 @@ import org.schabi.newpipe.extractor.stream.StreamInfo
 import org.schabi.newpipe.extractor.stream.StreamInfoItem
 import java.util.concurrent.ConcurrentHashMap
 import org.schabi.newpipe.extractor.MediaFormat
+import com.fahrii.musicapp.data.MusicRepository
+import com.fahrii.musicapp.data.PlayerUiStyle
+import com.fahrii.musicapp.data.SettingsRepository
 
 data class ArtistProfile(
     val name: String,
