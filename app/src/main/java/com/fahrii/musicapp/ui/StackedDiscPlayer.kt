@@ -25,6 +25,7 @@ import androidx.compose.foundation.layout.BoxScope
 import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -32,6 +33,7 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.statusBars
 import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.material3.CircularProgressIndicator
@@ -52,10 +54,12 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.drawBehind
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.CompositingStrategy
 import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.drawscope.Stroke
@@ -72,6 +76,7 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import androidx.compose.ui.zIndex
 import androidx.compose.ui.util.lerp
 import coil.compose.AsyncImage
 import com.fahrii.musicapp.data.LyricLine
@@ -87,8 +92,8 @@ import kotlin.math.sin
 
 /**
  * Tampilan halaman Sedang Diputar untuk [com.fahrii.musicapp.data.PlayerUiStyle.OPTION_2]:
- * cakram cover bertumpuk, seekbar melengkung di sisi bawah cakram, dan satu baris lirik di bawah
- * kontrol (diketuk untuk membuka lirik penuh). Tidak ada bar navigasi bawah.
+ * cakram cover bertumpuk, seekbar melengkung di sisi bawah cakram, dan satu baris lirik di antara
+ * cakram dan kontrol (diketuk untuk membuka lirik penuh). Tidak ada bar navigasi bawah.
  *
  * Hanya isi layarnya. State, pemuatan lirik, dialog, antrean, dan lirik penuh tetap dikelola
  * [NowPlayingScreen], supaya perilakunya sama dengan gaya Default.
@@ -101,35 +106,45 @@ private val DiscInk = Color(0xFF151517)
 private val DiscFallback = Color(0xFF2B2B2E)
 
 // Geometri tumpukan, dalam satuan jari-jari cakram utama (R)
-private const val FRONT_CENTER_R = 2.625f // pusat cakram utama dari tepi atas area
+// Tumpukan menempel ke TEPI ATAS LAYAR (bukan ke atas area cakram): cakram ke-4 naik sampai bar notifikasi dan
+// sedikit terpotong di tepi layar, seperti di desain referensi.
+private const val FRONT_CENTER_R = 2.95f // pusat cakram utama dari tepi atas layar
 private const val FRONT_TOP_R = FRONT_CENTER_R - 1f
-private const val STACK_HEIGHT_R = 3.95f // tinggi seluruh tumpukan + busur
+private const val STACK_HEIGHT_R = 4.3f // tinggi dari tepi atas layar sampai ujung bawah busur
+private const val SLOT3_OFFSET_R = 2.2f // pusat cakram ke-4 (slot 3) di atas pusat cakram utama
 private const val ARC_RADIUS_R = 1.21f
-private const val ARC_START_DEG = 20f
+private const val ARC_START_DEG = 0f
 private const val ARC_END_DEG = 180f
+private const val BACK_DISC_SCALE = 0.895f // skala cakram yang mengintip; lebar kolom abu mengikutinya
 
-// Posisi tiap "slot" tumpukan. Slot 0 = cakram utama, 1 dan 2 = lagu berikutnya yang mengintip di atas,
-// -1 = lagu sebelumnya (tersembunyi di bawah, masuk saat digeser ke atas). Nilai pecahan = sedang bergeser.
+// Bar atas (kembali, suka, opsi, antrean): padding atas + tinggi. Dipakai untuk menarik kolom abu sampai ke atas layar.
+private val TopBarPadTop = 8.dp
+private val TopBarHeight = 48.dp
+
+// Posisi tiap "slot" tumpukan. Slot 0 = cakram utama, 1 sampai 3 = lagu berikutnya yang mengintip di atas
+// (slot 4 tersembunyi, masuk ke slot 3 saat digeser), -1 = lagu sebelumnya (tersembunyi di bawah, masuk saat
+// digeser ke atas). Nilai pecahan = sedang bergeser.
 private fun slotOffset(s: Float): Float = when {
     s <= -1f -> 1.15f
     s <= 0f -> lerp(1.15f, 0f, s + 1f)
     s <= 1f -> lerp(0f, -1f, s)
     s <= 2f -> lerp(-1f, -1.68f, s - 1f)
-    else -> lerp(-1.68f, -2.2f, (s - 2f).coerceAtMost(1f))
+    s <= 3f -> lerp(-1.68f, -SLOT3_OFFSET_R, s - 2f)
+    else -> lerp(-SLOT3_OFFSET_R, -2.6f, (s - 3f).coerceAtMost(1f))
 }
 
 private fun slotScale(s: Float): Float = when {
-    s <= -1f -> 0.895f
-    s < 0f -> lerp(0.895f, 1f, s + 1f)
-    s < 1f -> lerp(1f, 0.895f, s)
-    else -> 0.895f
+    s <= -1f -> BACK_DISC_SCALE
+    s < 0f -> lerp(BACK_DISC_SCALE, 1f, s + 1f)
+    s < 1f -> lerp(1f, BACK_DISC_SCALE, s)
+    else -> BACK_DISC_SCALE
 }
 
 private fun slotAlpha(s: Float): Float = when {
     s <= -1f -> 0f
     s < 0f -> s + 1f
-    s <= 2f -> 1f
-    s < 3f -> 3f - s
+    s <= 3f -> 1f
+    s < 4f -> 4f - s
     else -> 0f
 }
 
@@ -139,7 +154,7 @@ private fun angleOf(center: Offset, point: Offset): Float {
     return a
 }
 
-/** Sudut sentuhan -> progres 0..1. Busur berjalan dari kiri (180°) lewat bawah ke kanan (20°). */
+/** Sudut sentuhan -> progres 0..1. Busur simetris: dari kiri (180°) lewat bawah ke kanan (0°). */
 private fun seekFraction(angle: Float): Float = when {
     angle in ARC_START_DEG..ARC_END_DEG -> (ARC_END_DEG - angle) / (ARC_END_DEG - ARC_START_DEG)
     angle > ARC_END_DEG && angle <= 270f -> 0f
@@ -207,7 +222,7 @@ internal fun StackedDiscBody(
     fun shift(): Float =
         if (committedFromUrl != null && currentSong.url != committedFromUrl) 0f else dragT
 
-    // Cakram yang ditampilkan per slot. Untuk slot 2 dan 3 dipakai urutan antrean, jadi hanya saat shuffle mati
+    // Cakram yang ditampilkan per slot. Untuk slot 2 sampai 4 dipakai urutan antrean, jadi hanya saat shuffle mati
     // (dengan shuffle, urutan putar sebenarnya tidak sama dengan urutan antrean).
     val slots = remember(song, state.nextSong, state.previousSong, state.queue, state.currentIndex, state.shuffleEnabled) {
         buildList<Pair<Int, Song>> {
@@ -221,6 +236,7 @@ internal fun StackedDiscBody(
             if (!state.shuffleEnabled) {
                 put(2, state.queue.getOrNull(state.currentIndex + 2))
                 put(3, state.queue.getOrNull(state.currentIndex + 3))
+                put(4, state.queue.getOrNull(state.currentIndex + 4))
             }
         }.sortedByDescending { it.first } // yang paling belakang digambar paling awal
     }
@@ -237,31 +253,21 @@ internal fun StackedDiscBody(
                 .padding(horizontal = 20.dp),
             horizontalAlignment = Alignment.CenterHorizontally
         ) {
-            // Bar atas: kembali di kiri; suka, opsi, dan antrean di kanan
+            // Bar atas: kembali di kiri; opsi (titik tiga) di kanan
             Row(
                 modifier = Modifier
                     .fillMaxWidth()
-                    .padding(top = 8.dp)
-                    .height(48.dp),
+                    .zIndex(1f) // di atas kolom abu yang menjulur sampai ke atas layar
+                    .padding(top = TopBarPadTop)
+                    .height(TopBarHeight),
                 verticalAlignment = Alignment.CenterVertically
             ) {
                 DiscIconButton(onClick = onBack) {
                     Icon(AppIcons.BackArrow, "Kembali", tint = DiscInk, modifier = Modifier.size(22.dp))
                 }
                 Spacer(Modifier.weight(1f))
-                DiscIconButton(onClick = onToggleLike) {
-                    Icon(
-                        imageVector = if (isLiked) AppIcons.HeartFilled else AppIcons.Heart,
-                        contentDescription = "Suka",
-                        tint = if (isLiked) HeartColor else DiscInk,
-                        modifier = Modifier.size(22.dp)
-                    )
-                }
                 DiscIconButton(onClick = onOpenMenu) {
                     Icon(AppIcons.MoreVert, "Opsi", tint = DiscInk, modifier = Modifier.size(22.dp))
-                }
-                DiscIconButton(onClick = onOpenQueue) {
-                    Icon(AppIcons.Queue, "Antrean", tint = DiscInk, modifier = Modifier.size(22.dp))
                 }
             }
 
@@ -271,11 +277,21 @@ internal fun StackedDiscBody(
                     .weight(1f)
                     .fillMaxWidth()
             ) {
-                val radius = minOf(maxWidth / 2.6f, maxHeight / STACK_HEIGHT_R).coerceAtLeast(40.dp)
-                val topPad = ((maxHeight - radius * STACK_HEIGHT_R) / 2f).coerceAtLeast(0.dp)
+                val density = LocalDensity.current
+                // Jarak dari atas area ini sampai tepi atas layar (bar notifikasi + bar atas)
+                val topExtraPx = WindowInsets.statusBars.getTop(density) +
+                        with(density) { (TopBarPadTop + TopBarHeight).toPx() }
+                val topExtra = with(density) { topExtraPx.toDp() }
+                // Ukuran dibatasi lebar (busur seekbar boleh masuk ke padding samping, sisakan 8 dp dari tepi layar)
+                // dan tinggi (dihitung dari tepi atas layar, bukan dari atas area ini)
+                val radius = minOf(
+                    (maxWidth + 24.dp) / (2f * ARC_RADIUS_R),
+                    (maxHeight + topExtra) / STACK_HEIGHT_R
+                ).coerceAtLeast(40.dp)
+                // Tumpukan dimulai di tepi atas layar, yaitu di atas area ini (koordinat negatif)
+                val topPad = -topExtra
                 val discTop = topPad + radius * FRONT_TOP_R
                 val centerY = topPad + radius * FRONT_CENTER_R
-                val density = LocalDensity.current
                 val radiusPx = with(density) { radius.toPx() }
                 val centerYPx = with(density) { centerY.toPx() }
 
@@ -320,6 +336,30 @@ internal fun StackedDiscBody(
                 Box(
                     modifier = Modifier
                         .fillMaxSize()
+                        // Latar abu berbentuk kolom di belakang tumpukan cakram: selebar cakram yang mengintip
+                        // (kiri-kanannya mentok ke tepi cakram belakang). Mulai dari pusat cakram ke-4, jadi sudutnya
+                        // tertutup cakram itu dan kotak abu tidak kelihatan di atas. Ujung atas dan bawahnya memudar
+                        // halus: saat tumpukan digeser, cakram pindah dan tidak lagi menutupi ujung kolom.
+                        .drawBehind {
+                            val colW = radiusPx * 2f * BACK_DISC_SCALE
+                            val top = centerYPx - radiusPx * SLOT3_OFFSET_R
+                            val topFadeEnd = top + radiusPx * 0.3f
+                            val bottomFadeStart = centerYPx - radiusPx * 0.4f
+                            val bottom = centerYPx + radiusPx * 0.4f
+                            val total = bottom - top
+                            drawRect(
+                                brush = Brush.verticalGradient(
+                                    0f to DiscInk.copy(alpha = 0f),
+                                    ((topFadeEnd - top) / total) to DiscInk.copy(alpha = 0.16f),
+                                    ((bottomFadeStart - top) / total) to DiscInk.copy(alpha = 0.30f),
+                                    1f to DiscInk.copy(alpha = 0f),
+                                    startY = top,
+                                    endY = bottom
+                                ),
+                                topLeft = Offset((size.width - colW) / 2f, top),
+                                size = Size(colW, total)
+                            )
+                        }
                         // Ketuk dua kali cakram utama = suka
                         .pointerInput(radiusPx, centerYPx) {
                             detectTapGestures(onDoubleTap = { pos ->
@@ -332,7 +372,8 @@ internal fun StackedDiscBody(
                                 }
                             })
                         }
-                        // Sentuhan di busur = seek; sentuhan di tempat lain = geser vertikal ganti lagu
+                        // Sentuhan di busur = seek; sentuhan di area cover = geser vertikal ganti lagu;
+                        // sentuhan di tempat lain (samping, bawah busur) diabaikan
                         .pointerInput(radiusPx, centerYPx) {
                             awaitEachGesture {
                                 val down = awaitFirstDown(requireUnconsumed = false)
@@ -341,7 +382,10 @@ internal fun StackedDiscBody(
                                 val angle = angleOf(center, down.position)
                                 val bandInner = radiusPx * 1.08f
                                 val bandOuter = radiusPx * ARC_RADIUS_R + 28.dp.toPx()
-                                val onRing = seekableNow && dist in bandInner..bandOuter && angle in 5f..195f
+                                // Area cover: selebar cakram, dari atas tumpukan sampai tepi bawah cakram utama
+                                val inCover = abs(down.position.x - center.x) <= radiusPx * 1.05f &&
+                                        down.position.y <= center.y + radiusPx * 1.05f
+                                val onRing = seekableNow && dist in bandInner..bandOuter && (angle <= 195f || angle >= 345f)
                                 if (onRing) {
                                     down.consume()
                                     onSeekChangeNow(seekFraction(angle))
@@ -350,7 +394,7 @@ internal fun StackedDiscBody(
                                         onSeekChangeNow(seekFraction(angleOf(center, change.position)))
                                     }
                                     onSeekFinishNow()
-                                } else {
+                                } else if (inCover) {
                                     val slop = awaitVerticalTouchSlopOrCancellation(down.id) { change, overSlop ->
                                         change.consume()
                                         onDragDelta(overSlop)
@@ -429,17 +473,45 @@ internal fun StackedDiscBody(
                 }
             }
 
-            Text(
-                text = "${formatDiscTime(shownPositionMs)} / ${formatDiscTime(shownDurationMs)}",
-                fontSize = 12.sp,
-                color = DiscInk.copy(alpha = 0.55f)
+            // Satu baris lirik di tengah antara cakram dan kontrol; diketuk untuk membuka lirik penuh
+            LyricLineStrip(
+                lines = lyrics,
+                positionMs = lyricPositionMs,
+                color = DiscInk,
+                onClick = onOpenLyrics,
+                modifier = Modifier.padding(vertical = 8.dp)
             )
+
+            // Antrean di atas shuffle, suka di atas repeat (lebar tombol sama dengan baris kontrol di bawah,
+            // jadi posisinya sejajar), waktu di tengah
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.SpaceBetween,
+                verticalAlignment = Alignment.CenterVertically
+            ) {
+                DiscIconButton(onClick = onOpenQueue) {
+                    Icon(AppIcons.Queue, "Antrean", tint = DiscInk, modifier = Modifier.size(24.dp))
+                }
+                Text(
+                    text = "${formatDiscTime(shownPositionMs)} / ${formatDiscTime(shownDurationMs)}",
+                    fontSize = 12.sp,
+                    color = DiscInk.copy(alpha = 0.55f)
+                )
+                DiscIconButton(onClick = onToggleLike) {
+                    Icon(
+                        imageVector = if (isLiked) AppIcons.HeartFilled else AppIcons.Heart,
+                        contentDescription = "Suka",
+                        tint = if (isLiked) HeartColor else DiscInk,
+                        modifier = Modifier.size(24.dp)
+                    )
+                }
+            }
             state.error?.let {
                 Spacer(Modifier.height(4.dp))
                 Text(text = it, fontSize = 12.sp, color = Color(0xFFD64545), textAlign = TextAlign.Center)
             }
 
-            Spacer(Modifier.height(16.dp))
+            Spacer(Modifier.height(4.dp))
 
             // Kontrol
             Row(
@@ -498,17 +570,7 @@ internal fun StackedDiscBody(
                 }
             }
 
-            Spacer(Modifier.height(12.dp))
-
-            // Satu baris lirik ala Spotify, rata kiri; diketuk untuk membuka lirik penuh
-            LyricLineStrip(
-                lines = lyrics,
-                positionMs = lyricPositionMs,
-                color = DiscInk,
-                onClick = onOpenLyrics
-            )
-
-            Spacer(Modifier.height(12.dp))
+            Spacer(Modifier.height(20.dp))
         }
     }
 }
@@ -542,6 +604,27 @@ private fun BoxScope.DiscLayer(
                 scaleX = sc
                 scaleY = sc
                 alpha = slotAlpha(s)
+                // Tanpa buffer terpisah: dengan alpha < 1 buffer itu memotong gambar yang keluar dari kotak
+                // cakram, sehingga glow di bawah ikut terpotong jadi kotak saat cakram digeser.
+                compositingStrategy = CompositingStrategy.ModulateAlpha
+            }
+            // Bayangan putih (glow) di sekeliling cakram. Kekuatannya mengikuti kedekatan cakram dengan
+            // posisi utama (sama seperti teks di dalam cakram), jadi tidak muncul tiba-tiba saat berganti lagu.
+            .drawBehind {
+                val strength = (1f - abs(slot - shift())).coerceIn(0f, 1f)
+                if (strength > 0f) {
+                    val r = size.minDimension / 2f
+                    drawCircle(
+                        brush = Brush.radialGradient(
+                            0.8f to Color.White.copy(alpha = 0.9f * strength),
+                            1f to Color.White.copy(alpha = 0f),
+                            center = center,
+                            radius = r * 1.15f
+                        ),
+                        radius = r * 1.15f,
+                        center = center
+                    )
+                }
             }
     ) {
         AsyncImage(

@@ -10,9 +10,7 @@ import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
-import com.fahrii.musicapp.data.MusicRepository
-import com.fahrii.musicapp.data.PlayerUiStyle
-import com.fahrii.musicapp.data.SettingsRepository
+
 
 /** Pilihan kualitas audio untuk streaming dan unduhan. */
 enum class AudioQuality(val label: String, val description: String) {

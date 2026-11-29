@@ -155,35 +155,67 @@ private fun DrawScope.drawStackedDiscMock() {
         )
     )
 
-    // Tanpa bar navigasi bawah, jadi seluruh isi digeser sedikit ke bawah supaya ruangnya seimbang
-    val dy = 8f
+    // Empat cakram: cakram utama (R = 38) + tiga cakram belakang berskala 0.895. Tumpukan menempel ke tepi
+    // atas layar: cakram ke-4 naik sampai bar notifikasi dan sedikit terpotong. Jarak antar pusat mengikuti
+    // geometri di layar pemutar (1.0R, 1.68R, 2.2R di atas pusat cakram utama; pusat utama 2.95R dari atas).
+    val r = 38f
+    val rBack = r * 0.895f
+    val cy = r * 2.95f // pusat cakram utama
+    val c1 = cy - r * 1.0f
+    val c2 = cy - r * 1.68f
+    val c3 = cy - r * 2.2f
 
-    // Cakram bertumpuk: yang paling bawah digambar paling awal, cakram utama paling akhir
+    // Latar abu berbentuk kolom di belakang tumpukan cakram: selebar cakram belakang (kiri-kanan mentok ke
+    // tepinya), dari pusat cakram ke-4 sampai pusat cakram utama. Sudut atasnya tertutup cakram ke-4, jadi
+    // kotak abunya tidak kelihatan.
+    drawRect(
+        Brush.verticalGradient(
+            listOf(Color.Black.copy(alpha = 0.16f), Color.Black.copy(alpha = 0.30f)),
+            startY = c3,
+            endY = cy
+        ),
+        topLeft = Offset(64f - rBack, c3),
+        size = Size(rBack * 2f, cy - c3)
+    )
+
+    // Cakram bertumpuk: yang paling belakang digambar paling awal, cakram utama paling akhir
     drawCircle(
         Brush.radialGradient(
             listOf(Color(0xFF4A62C8), Color(0xFF0F1A45)),
-            center = Offset(64f, 38f + dy),
-            radius = 36f
+            center = Offset(64f, c3),
+            radius = rBack + 2f
         ),
-        radius = 34f,
-        center = Offset(64f, 38f + dy)
+        radius = rBack,
+        center = Offset(64f, c3)
     )
-    drawCircle(Color(0xFFE5392B), radius = 34f, center = Offset(64f, 64f + dy))
-    dot(64f, 62f + dy, 8f, Color.White)
-    dot(64f, 62f + dy, 3.2f, Color(0xFFE5392B))
-    drawCircle(Color(0xFF2B2B2E), radius = 38f, center = Offset(64f, 102f + dy))
+    drawCircle(Color(0xFF2E9C8A), radius = rBack, center = Offset(64f, c2))
+    drawCircle(Color(0xFFE5392B), radius = rBack, center = Offset(64f, c1))
+    dot(64f, c1 - 2f, 8f, Color.White)
+    dot(64f, c1 - 2f, 3.2f, Color(0xFFE5392B))
+    // Bayangan putih (glow) di sekeliling cakram utama
+    drawCircle(
+        Brush.radialGradient(
+            0.8f to Color.White.copy(alpha = 0.9f),
+            1f to Color.Transparent,
+            center = Offset(64f, cy),
+            radius = r * 1.15f
+        ),
+        radius = r * 1.15f,
+        center = Offset(64f, cy)
+    )
+    drawCircle(Color(0xFF2B2B2E), radius = r, center = Offset(64f, cy))
 
     // Teks di dalam cakram utama
-    pill(54f, 90f + dy, 20f, 2.2f, Color.White.copy(alpha = 0.45f))
-    pill(44f, 99f + dy, 40f, 4f, Color.White)
-    pill(50f, 108f + dy, 28f, 2.2f, Color.White.copy(alpha = 0.45f))
+    pill(54f, cy - 12f, 20f, 2.2f, Color.White.copy(alpha = 0.45f))
+    pill(44f, cy - 3f, 40f, 4f, Color.White)
+    pill(50f, cy + 6f, 28f, 2.2f, Color.White.copy(alpha = 0.45f))
 
     // Seekbar melingkar di sisi bawah cakram, lengkap dengan penanda posisi
-    val arcRadius = 46f
-    val arcTopLeft = Offset(64f - arcRadius, 102f + dy - arcRadius)
+    val arcRadius = r * 1.21f
+    val arcTopLeft = Offset(64f - arcRadius, cy - arcRadius)
     val arcSize = Size(arcRadius * 2, arcRadius * 2)
     drawArc(
-        Color.Black.copy(alpha = 0.28f), startAngle = 20f, sweepAngle = 160f, useCenter = false,
+        Color.Black.copy(alpha = 0.28f), startAngle = 0f, sweepAngle = 180f, useCenter = false,
         topLeft = arcTopLeft, size = arcSize, style = Stroke(width = 2f, cap = StrokeCap.Round)
     )
     drawArc(
@@ -193,30 +225,35 @@ private fun DrawScope.drawStackedDiscMock() {
     val knobAngle = 150.0 * PI / 180.0
     val knob = Offset(
         64f + arcRadius * cos(knobAngle).toFloat(),
-        102f + dy + arcRadius * sin(knobAngle).toFloat()
+        cy + arcRadius * sin(knobAngle).toFloat()
     )
     dot(knob.x, knob.y, 4.2f, Color.Black.copy(alpha = 0.85f))
     dot(knob.x, knob.y, 2f, Color.White)
 
     // Header: kembali dan menu
     pill(12f, 18f, 7f, 1.8f, Color.Black.copy(alpha = 0.7f))
-    pill(110f, 15f, 8f, 1.6f, Color.Black.copy(alpha = 0.7f))
-    pill(110f, 18f, 8f, 1.6f, Color.Black.copy(alpha = 0.7f))
-    pill(110f, 21f, 8f, 1.6f, Color.Black.copy(alpha = 0.7f))
+    dot(114f, 14f, 1.3f, Color.Black.copy(alpha = 0.7f))
+    dot(114f, 18f, 1.3f, Color.Black.copy(alpha = 0.7f))
+    dot(114f, 22f, 1.3f, Color.Black.copy(alpha = 0.7f))
 
-    // Waktu
-    pill(46f, 170f + dy, 36f, 3f, Color.Black.copy(alpha = 0.45f))
+    // Satu baris lirik di tengah antara cakram dan kontrol, di atas waktu
+    pill(12f, 168f, 84f, 3.6f, Color.Black.copy(alpha = 0.7f))
+
+    // Waktu di tengah; antrean (tiga garis) di atas shuffle, suka di atas repeat
+    pill(46f, 184f, 36f, 3f, Color.Black.copy(alpha = 0.45f))
+    pill(10f, 181f, 8f, 1.4f, Color.Black.copy(alpha = 0.7f))
+    pill(10f, 184.5f, 8f, 1.4f, Color.Black.copy(alpha = 0.7f))
+    pill(10f, 188f, 8f, 1.4f, Color.Black.copy(alpha = 0.7f))
+    dot(114f, 185f, 3.4f, Color.Black.copy(alpha = 0.7f))
 
     // Kontrol
-    val y = 198f + dy
+    val y = 210f
     dot(14f, y, 3.6f, Color.Black.copy(alpha = 0.6f))
     dot(38f, y, 3.8f, Color.Black.copy(alpha = 0.7f))
     dot(64f, y, 13f, Color(0xFF151517))
     playTriangle(64f, y, 8f, Color.White)
     dot(90f, y, 3.8f, Color.Black.copy(alpha = 0.7f))
     dot(114f, y, 3.6f, Color.Black.copy(alpha = 0.6f))
-
-    pill(12f, 224f, 84f, 3.6f, Color.Black.copy(alpha = 0.7f))
 }
 // ---------------------------------------------------------------------------------------------
 // Opsi 3: cover kotak berbingkai progres, gelombang suara, dan daftar "Berikutnya"
