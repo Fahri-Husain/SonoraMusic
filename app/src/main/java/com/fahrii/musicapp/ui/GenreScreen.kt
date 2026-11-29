@@ -47,6 +47,7 @@ import com.fahrii.musicapp.R
 import com.fahrii.musicapp.data.ArtistAlbum
 import com.fahrii.musicapp.data.ArtistResult
 import com.fahrii.musicapp.data.Song
+import com.fahrii.musicapp.shared.resources.Res
 
 /** Jumlah lagu yang tampil di halaman genre; sisanya ada di halaman daftar lengkap (panah kanan). */
 private const val SONG_PREVIEW = 5
@@ -91,6 +92,7 @@ fun GenreScreen(
                         )
                         Text(
                             text = state.name,
+                            fontFamily = outfitFamily(),
                             fontSize = 30.sp,
                             fontWeight = FontWeight.Bold,
                             textAlign = TextAlign.Center,
@@ -229,6 +231,7 @@ private fun ShelfTitle(
     ) {
         Text(
             text = title,
+            fontFamily = outfitFamily(),
             fontSize = 18.sp,
             fontWeight = FontWeight.Bold,
             modifier = Modifier.weight(1f)

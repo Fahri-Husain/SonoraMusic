@@ -241,6 +241,7 @@ fun BoxScope.HeroTopBars(
             Spacer(Modifier.width(12.dp))
             Text(
                 text = title,
+                fontFamily = outfitFamily(),
                 fontSize = 18.sp,
                 fontWeight = FontWeight.SemiBold,
                 maxLines = 1,

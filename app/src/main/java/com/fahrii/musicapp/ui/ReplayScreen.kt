@@ -325,6 +325,7 @@ fun ReplayScreen(
                     ) {
                         Text(
                             text = "Replay",
+                            fontFamily = outfitFamily(),
                             fontSize = 34.sp,
                             fontWeight = FontWeight.Bold,
                             modifier = Modifier
@@ -513,6 +514,7 @@ fun ReplayScreen(
                 Spacer(Modifier.width(12.dp))
                 Text(
                     text = "Replay",
+                    fontFamily = outfitFamily(),
                     fontSize = 18.sp,
                     fontWeight = FontWeight.SemiBold,
                     maxLines = 1,
@@ -647,7 +649,7 @@ private fun ReplayFullList(
             }
             Spacer(Modifier.width(14.dp))
             Column {
-                Text(text = kind.title, fontSize = 22.sp, fontWeight = FontWeight.Bold)
+                Text(text = kind.title, fontFamily = outfitFamily(), fontSize = 22.sp, fontWeight = FontWeight.Bold)
                 Text(text = monthLabel, fontSize = 13.sp, color = Muted)
             }
         }
@@ -1024,6 +1026,7 @@ private fun TopSongRow(
         ) {
             Text(
                 text = item.song.title,
+                fontFamily = outfitFamily(),
                 fontSize = 15.sp,
                 maxLines = 1,
                 overflow = TextOverflow.Ellipsis
@@ -1103,6 +1106,7 @@ private fun AlbumDetailScreen(
                     CoverCollageHeader(urls = listOf(coverUrl)) {
                         Text(
                             text = album.title,
+                            fontFamily = outfitFamily(),
                             fontSize = 28.sp,
                             fontWeight = FontWeight.Bold,
                             textAlign = TextAlign.Center,
@@ -1234,6 +1238,7 @@ private fun AlbumTrackRow(
         Column(modifier = Modifier.weight(1f)) {
             Text(
                 text = song.title,
+                fontFamily = outfitFamily(),
                 fontSize = 16.sp,
                 fontWeight = if (isCurrent) FontWeight.Bold else null,
                 maxLines = 1,

@@ -206,6 +206,7 @@ fun ArtistScreen(
                 Spacer(Modifier.width(12.dp))
                 Text(
                     text = state.name,
+                    fontFamily = outfitFamily(),
                     fontSize = 18.sp,
                     fontWeight = FontWeight.SemiBold,
                     maxLines = 1,
@@ -308,6 +309,7 @@ private fun ArtistHero(
             Spacer(Modifier.height(4.dp))
             Text(
                 text = state.name,
+                fontFamily = outfitFamily(),
                 fontSize = 36.sp,
                 lineHeight = 40.sp,
                 fontWeight = FontWeight.Bold,
@@ -397,6 +399,7 @@ private fun ArtistPill(
 private fun SectionTitle(text: String, topPadding: androidx.compose.ui.unit.Dp = 0.dp) {
     Text(
         text = text,
+        fontFamily = outfitFamily(),
         fontSize = 20.sp,
         fontWeight = FontWeight.Bold,
         modifier = Modifier.padding(start = 20.dp, end = 20.dp, top = topPadding, bottom = 10.dp)
@@ -459,6 +462,7 @@ private fun PopularSongRow(
         Column(modifier = Modifier.weight(1f)) {
             Text(
                 text = song.title,
+                fontFamily = outfitFamily(),
                 fontSize = 15.sp,
                 fontWeight = if (isCurrent) FontWeight.Bold else FontWeight.SemiBold,
                 maxLines = 1,

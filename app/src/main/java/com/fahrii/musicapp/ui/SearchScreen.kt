@@ -326,6 +326,7 @@ private fun SearchField(
 private fun SectionTitle(text: String) {
     Text(
         text = text,
+        fontFamily = outfitFamily(),
         fontSize = 18.sp,
         fontWeight = FontWeight.Bold,
         modifier = Modifier.padding(top = 8.dp, bottom = 4.dp)
@@ -422,6 +423,7 @@ private fun SearchHint(modifier: Modifier = Modifier) {
         Spacer(Modifier.height(16.dp))
         Text(
             text = "Temukan musik favoritmu",
+            fontFamily = outfitFamily(),
             fontSize = 22.sp,
             fontWeight = FontWeight.Bold,
             textAlign = TextAlign.Center
@@ -471,6 +473,7 @@ private fun HistoryList(
             ) {
                 Text(
                     text = "Pencarian terakhir",
+                    fontFamily = outfitFamily(),
                     fontSize = 18.sp,
                     fontWeight = FontWeight.Bold,
                     modifier = Modifier.weight(1f)
@@ -617,6 +620,7 @@ private fun SongRow(song: Song, isCurrent: Boolean, isPlaying: Boolean, onClick:
         Column(modifier = Modifier.weight(1f)) {
             Text(
                 text = song.title,
+                fontFamily = outfitFamily(),
                 style = MaterialTheme.typography.bodyLarge,
                 fontWeight = if (isCurrent) FontWeight.Bold else null,
                 maxLines = 1,

@@ -131,6 +131,7 @@ fun SongListScreen(
                         Column(modifier = Modifier.weight(1f)) {
                             Text(
                                 text = song.title,
+                                fontFamily = outfitFamily(),
                                 style = MaterialTheme.typography.bodyLarge,
                                 fontWeight = if (isCurrent) FontWeight.Bold else null,
                                 maxLines = 1,

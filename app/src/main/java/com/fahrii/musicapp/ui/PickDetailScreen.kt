@@ -163,6 +163,7 @@ fun PickDetailScreen(
                 Spacer(Modifier.width(12.dp))
                 Text(
                     text = pick.label,
+                    fontFamily = outfitFamily(),
                     fontSize = 18.sp,
                     fontWeight = FontWeight.SemiBold,
                     maxLines = 1,
@@ -225,6 +226,7 @@ private fun PickHero(
         CoverCollageHeader(urls = songs.take(4).map { it.thumbnailUrl }) {
             Text(
                 text = pick.label,
+                fontFamily = outfitFamily(),
                 fontSize = 30.sp,
                 fontWeight = FontWeight.Bold,
                 textAlign = TextAlign.Center,
@@ -284,6 +286,7 @@ internal fun TrackRow(
         Column(modifier = Modifier.weight(1f)) {
             Text(
                 text = if (song.isAlbumEntry()) "Album • ${song.title}" else song.title,
+                fontFamily = outfitFamily(),
                 fontSize = 15.sp,
                 fontWeight = if (isCurrent) FontWeight.Bold else FontWeight.SemiBold,
                 maxLines = 1,

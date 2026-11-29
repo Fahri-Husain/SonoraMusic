@@ -111,6 +111,7 @@ fun CollectionListScreen(
                 Column(modifier = Modifier.weight(1f)) {
                     Text(
                         text = title,
+                        fontFamily = outfitFamily(),
                         fontSize = 20.sp,
                         lineHeight = 26.sp,
                         fontWeight = FontWeight.SemiBold,
@@ -233,6 +234,7 @@ private fun CollectionSongRow(
         Column(modifier = Modifier.weight(1f)) {
             Text(
                 text = song.title,
+                fontFamily = outfitFamily(),
                 fontSize = 15.sp,
                 lineHeight = 20.sp,
                 fontWeight = if (isCurrent) FontWeight.Bold else null,

@@ -52,7 +52,7 @@ data class SonoraPalette(
          * dan saturasi dibatasi, supaya latar tetap gelap dan teks putih selalu terbaca.
          */
         fun fromSeed(seed: Color?): SonoraPalette {
-            if (seed == null) return Default
+            if (!FOLLOW_COVER || seed == null) return Default
             // Sampul hitam-putih tidak punya rona yang berarti: biarkan tampilan netral seperti biasa
             if (seed.isGrayish()) return Default
             return SonoraPalette(
@@ -85,6 +85,7 @@ val LocalSonoraPalette = compositionLocalOf { SonoraPalette.Default }
  */
 val LocalSonoraBackground = staticCompositionLocalOf<() -> Color> { { Sonora.Background } }
 
+private const val FOLLOW_COVER = false
 private const val NO_COLOR = 0
 private const val FADE_MS = 600
 private const val SEED_CACHE_SIZE = 32

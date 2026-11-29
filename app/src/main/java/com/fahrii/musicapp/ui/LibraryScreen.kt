@@ -120,6 +120,7 @@ fun LibraryScreen(
             ) {
                 Text(
                     text = "Koleksi",
+                    fontFamily = outfitFamily(),
                     fontSize = 20.sp, // sama dengan teks "SonoraMusic" di beranda
                     fontWeight = FontWeight.Bold,
                     modifier = Modifier.weight(1f)
@@ -189,6 +190,7 @@ fun LibraryScreen(
             item {
                 Text(
                     text = "History",
+                    fontFamily = outfitFamily(),
                     style = MaterialTheme.typography.titleLarge,
                     fontWeight = FontWeight.Bold,
                     modifier = Modifier.padding(top = 28.dp, bottom = 8.dp)
@@ -411,6 +413,7 @@ private fun HistoryRow(
         Column(modifier = Modifier.weight(1f)) {
             Text(
                 text = song.title,
+                fontFamily = outfitFamily(),
                 style = MaterialTheme.typography.bodyLarge,
                 fontWeight = if (isCurrent) FontWeight.Bold else null,
                 maxLines = 1,
@@ -456,6 +459,7 @@ private fun PlaylistTile(
         Spacer(Modifier.height(8.dp))
         Text(
             text = title,
+            fontFamily = outfitFamily(),
             style = MaterialTheme.typography.bodyLarge,
             fontWeight = FontWeight.SemiBold,
             maxLines = 1,

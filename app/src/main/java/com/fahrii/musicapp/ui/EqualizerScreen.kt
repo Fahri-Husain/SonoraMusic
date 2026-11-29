@@ -116,6 +116,7 @@ fun EqualizerScreen(
                 Column(verticalArrangement = Arrangement.spacedBy(24.dp)) {
                     Text(
                         text = "Equalizer",
+                        fontFamily = outfitFamily(),
                         fontSize = 26.sp,
                         lineHeight = 32.sp,
                         fontWeight = FontWeight.SemiBold,

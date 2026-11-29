@@ -144,6 +144,7 @@ fun QueueSheet(
         Column(modifier = Modifier.fillMaxWidth()) {
             Text(
                 text = "Antrean",
+                fontFamily = outfitFamily(),
                 color = Color.White,
                 fontSize = 18.sp,
                 fontWeight = FontWeight.Bold,
@@ -257,6 +258,7 @@ private fun QueueRow(
         Column(modifier = Modifier.weight(1f)) {
             Text(
                 text = song.title,
+                fontFamily = outfitFamily(),
                 color = Color.White,
                 fontSize = 15.sp,
                 fontWeight = if (isCurrent) FontWeight.Bold else FontWeight.SemiBold,

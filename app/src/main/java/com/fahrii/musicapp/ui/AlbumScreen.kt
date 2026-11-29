@@ -74,6 +74,7 @@ fun AlbumScreen(
                     CoverCollageHeader(urls = listOf(state.coverUrl)) {
                         Text(
                             text = state.title,
+                            fontFamily = outfitFamily(),
                             fontSize = 28.sp,
                             fontWeight = FontWeight.Bold,
                             textAlign = TextAlign.Center,
@@ -189,6 +190,7 @@ private fun AlbumTrackRow(
         Column(modifier = Modifier.weight(1f)) {
             Text(
                 text = song.title,
+                fontFamily = outfitFamily(),
                 fontSize = 16.sp,
                 fontWeight = if (isCurrent) FontWeight.Bold else null,
                 maxLines = 1,

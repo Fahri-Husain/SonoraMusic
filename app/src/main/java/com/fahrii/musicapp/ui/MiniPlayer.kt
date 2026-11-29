@@ -121,6 +121,7 @@ fun MiniPlayer(
                 Column(modifier = Modifier.weight(1f)) {
                     Text(
                         text = shown.title,
+                        fontFamily = outfitFamily(),
                         style = MaterialTheme.typography.bodyMedium,
                         fontWeight = FontWeight.SemiBold,
                         maxLines = 1,
@@ -144,14 +145,14 @@ fun MiniPlayer(
                 CircularProgressIndicator(
                     modifier = Modifier.size(24.dp),
                     strokeWidth = 2.dp,
-                    color = palette.accent
+                    color = Color.White
                 )
             } else {
                 IconButton(onClick = onToggle) {
                     Icon(
                         imageVector = if (state.isPlaying) AppIcons.Pause else AppIcons.Play,
                         contentDescription = if (state.isPlaying) "Pause" else "Play",
-                        tint = palette.accent
+                        tint = Color.White
                     )
                 }
             }

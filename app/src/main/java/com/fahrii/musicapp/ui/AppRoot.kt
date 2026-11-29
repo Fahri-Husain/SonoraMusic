@@ -264,6 +264,9 @@ private fun AppRootContent(
                                 onSeeAllForYou = { navController.navigate(ROUTE_FOR_YOU) },
                                 onSeeAllNewReleases = { navController.navigate(ROUTE_NEW_RELEASES) },
                                 onSeeAllTrending = { navController.navigate(ROUTE_TRENDING) },
+                                currentSongUrl = playerState.currentSong?.url,
+                                isPlaying = playerState.isPlaying,
+                                onTogglePlay = playerViewModel::togglePlayPause,
                                 topInset = with(density) { headerHeightPx.toDp() },
                                 onPullRefresh = playerViewModel::recoverFromError
                             )

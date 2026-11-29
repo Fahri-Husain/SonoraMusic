@@ -92,6 +92,7 @@ import androidx.compose.ui.unit.Dp
 
 /** Jumlah lagu yang tampil di baris beranda; sisanya ada di halaman daftar lengkap. */
 private const val HOME_ROW_LIMIT = 10
+private const val TRENDING_LIMIT = 5
 
 private data class Genre(val name: String, val query: String, val accent: Color)
 
@@ -132,6 +133,9 @@ fun HomeScreen(
     onSeeAllNewReleases: () -> Unit,
     onSeeAllTrending: () -> Unit,
     listState: LazyListState,
+    currentSongUrl: String? = null,
+    isPlaying: Boolean = false,
+    onTogglePlay: () -> Unit = {},
     topInset: Dp,
     modifier: Modifier = Modifier,
     /** Dipanggil tiap Beranda di-refresh dengan ditarik, mis. untuk memulihkan pemutar yang error. */
@@ -140,19 +144,15 @@ fun HomeScreen(
     val state by viewModel.state.collectAsState()
     val artists by viewModel.artists.collectAsState()
     val subscribers by viewModel.subscribers.collectAsState()
-    val glowPosition = rememberGlowPosition()
     val pullState = rememberPullToRefreshState()
-    val quickPicksRowState = rememberLazyListState()
     val forYouRowState = rememberLazyListState()
     val newReleasesRowState = rememberLazyListState()
-    val trendingRowState = rememberLazyListState()
 
     LaunchedEffect(state.isRefreshing) {
         if (state.isRefreshing) {
-            quickPicksRowState.scrollToItem(0)
             forYouRowState.scrollToItem(0)
             newReleasesRowState.scrollToItem(0)
-            trendingRowState.scrollToItem(0)
+
         }
     }
 
@@ -175,7 +175,6 @@ fun HomeScreen(
             )
         }
     ) {
-        HomeGlow(position = glowPosition)
 
         LazyColumn(
             state = listState,
@@ -203,20 +202,22 @@ fun HomeScreen(
             item {
                 Column {
                     SectionTitle("Pilihan Cepat")
-                    LazyRow(
-                        state = quickPicksRowState,
-                        contentPadding = PaddingValues(horizontal = 20.dp),
-                        horizontalArrangement = Arrangement.spacedBy(12.dp)
+                    Column(
+                        modifier = Modifier.padding(horizontal = 20.dp),
+                        verticalArrangement = Arrangement.spacedBy(10.dp)
                     ) {
-                        itemsIndexed(state.quickPicks, key = { _, pick -> pick.label }) { index, pick ->
-                            QuickPickCard(
-                                pick = pick,
-                                loading = state.isLoading || (state.quickPicksLoading && pick.songs.isEmpty()),
-                                glowPosition = glowPosition,
-                                onOpen = { onPickClick(index) },
-                                onPlay = { onPlay(pick.songs, 0, "Pilihan Cepat \"${pick.label}\"") },
-                                modifier = Modifier.fillParentMaxWidth(0.86f)
-                            )
+                        state.quickPicks.chunked(2).forEachIndexed { rowIndex, rowPicks ->
+                            Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                                rowPicks.forEachIndexed { colIndex, pick ->
+                                    QuickPickChip(
+                                        pick = pick,
+                                        loading = state.isLoading || (state.quickPicksLoading && pick.songs.isEmpty()),
+                                        onClick = { onPickClick(rowIndex * 2 + colIndex) },
+                                        modifier = Modifier.weight(1f)
+                                    )
+                                }
+                                if (rowPicks.size == 1) Spacer(Modifier.weight(1f))
+                            }
                         }
                     }
                 }
@@ -250,7 +251,14 @@ fun HomeScreen(
             item {
                 Column {
                     SectionTitle("Lagu Trending", onSeeAll = onSeeAllTrending)
-                    SongCardRow(state.trending.take(HOME_ROW_LIMIT), "Lagu Trending", state.isLoading, onPlay, onOpenAlbum, trendingRowState)
+                    TrendingList(
+                        songs = state.trending.take(TRENDING_LIMIT),
+                        loading = state.isLoading,
+                        currentSongUrl = currentSongUrl,
+                        isPlaying = isPlaying,
+                        onPlay = onPlay,
+                        onTogglePlay = onTogglePlay
+                    )
                 }
             }
 
@@ -364,7 +372,12 @@ fun HomeHeader(
         verticalAlignment = Alignment.CenterVertically
     ) {
         Column(modifier = Modifier.weight(1f)) {
-            Text("SonoraMusic", fontSize = 20.sp, fontWeight = FontWeight.Bold)
+            Text(
+                text = "SonoraMusic",
+                fontFamily = outfitFamily(),
+                fontSize = 20.sp,
+                fontWeight = FontWeight.SemiBold
+            )
             Text(greetingForHour(hour), fontSize = 13.sp, color = Color(0xFFD0D0D5))
         }
         IconButton(onClick = onHistoryClick) {
@@ -385,8 +398,9 @@ private fun SectionTitle(title: String, onSeeAll: (() -> Unit)? = null) {
     ) {
         Text(
             text = title,
+            fontFamily = outfitFamily(),
             fontSize = 20.sp,
-            fontWeight = FontWeight.Bold,
+            fontWeight = FontWeight.SemiBold,
             modifier = Modifier.weight(1f)
         )
         if (onSeeAll != null) {
@@ -400,7 +414,7 @@ private fun SectionTitle(title: String, onSeeAll: (() -> Unit)? = null) {
                 Icon(
                     painter = painterResource(R.drawable.ic_right_arrow),
                     contentDescription = "Lihat semua",
-                    tint = Color.White,
+                    tint = LocalSonoraPalette.current.accent,
                     modifier = Modifier.size(16.dp)
                 )
             }
@@ -681,6 +695,7 @@ private fun SongCard(song: Song, onClick: () -> Unit) {
         Spacer(Modifier.height(8.dp))
         Text(
             text = song.title,
+            fontFamily = outfitFamily(),
             fontSize = 13.sp,
             fontWeight = FontWeight.Bold,
             maxLines = 1,
@@ -697,6 +712,119 @@ private fun SongCard(song: Song, onClick: () -> Unit) {
     }
 }
 
+@Composable
+private fun QuickPickChip(
+    pick: QuickPick,
+    loading: Boolean,
+    onClick: () -> Unit,
+    modifier: Modifier = Modifier
+) {
+    val palette = LocalSonoraPalette.current
+    val shape = RoundedCornerShape(14.dp)
+    Row(
+        modifier = modifier
+            .height(56.dp)
+            .clip(shape)
+            .background(palette.surface)
+            .border(1.dp, palette.border, shape)
+            .clickable(enabled = !loading, onClick = onClick),
+        verticalAlignment = Alignment.CenterVertically
+    ) {
+        AsyncImage(
+            model = pick.songs.firstOrNull()?.thumbnailUrl,
+            contentDescription = null,
+            contentScale = ContentScale.Crop,
+            modifier = Modifier.size(56.dp).background(palette.surfaceHigh)
+        )
+        Text(
+            text = pick.label,
+            fontFamily = outfitFamily(),
+            fontSize = 14.sp,
+            fontWeight = FontWeight.Medium,
+            maxLines = 1,
+            overflow = TextOverflow.Ellipsis,
+            modifier = Modifier.padding(horizontal = 12.dp)
+        )
+    }
+}
+private fun formatTrackDuration(totalSeconds: Long): String =
+    "%d:%02d".format(totalSeconds / 60, totalSeconds % 60)
+
+@Composable
+private fun TrendingList(
+    songs: List<Song>,
+    loading: Boolean,
+    currentSongUrl: String?,
+    isPlaying: Boolean,
+    onPlay: (List<Song>, Int, String) -> Unit,
+    onTogglePlay: () -> Unit
+){
+    val palette = LocalSonoraPalette.current
+    val playable = songs.filterNot { it.isAlbumEntry() }
+    Column(modifier = Modifier.fillMaxWidth()) {
+        if (loading) {
+            repeat(TRENDING_LIMIT) {
+                Row(
+                    modifier = Modifier.fillMaxWidth().height(56.dp).padding(horizontal = 20.dp),
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    Spacer(Modifier.width(32.dp))
+                    Box(modifier = Modifier.size(48.dp).shimmerBackground(RoundedCornerShape(10.dp)))
+                    Spacer(Modifier.width(12.dp))
+                    Box(modifier = Modifier.width(140.dp).height(12.dp).shimmerBackground(RoundedCornerShape(6.dp)))
+                }
+            }
+        } else {
+            playable.forEachIndexed { index, song ->
+                val isCurrent = song.url == currentSongUrl
+                Row(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .height(56.dp)
+                        .clickable {
+                            if (isCurrent) onTogglePlay() else onPlay(playable, index, "Lagu Trending")
+                        }
+                        .padding(start = 20.dp, end = 8.dp),
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    Text(
+                        text = "${index + 1}",
+                        fontFamily = outfitFamily(),
+                        fontSize = 17.sp,
+                        fontWeight = if (isCurrent) FontWeight.Bold else FontWeight.Medium,
+                        color = if (index == 0) palette.accent else palette.textSecondary,
+                        modifier = Modifier.width(32.dp)
+                    )
+                    AsyncImage(
+                        model = song.thumbnailUrl,
+                        contentDescription = null,
+                        contentScale = ContentScale.Crop,
+                        modifier = Modifier.size(48.dp).clip(RoundedCornerShape(10.dp)).background(palette.surface)
+                    )
+                    Spacer(Modifier.width(12.dp))
+                    Column(modifier = Modifier.weight(1f)) {
+                        Text(text = song.title, fontFamily = outfitFamily(), fontSize = 15.sp, fontWeight = FontWeight.Medium, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                        Text(text = artistLabel(song), fontSize = 13.sp, color = palette.textSecondary, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                    }
+                    if (song.durationSeconds > 0) {
+                        Text(
+                            text = formatTrackDuration(song.durationSeconds),
+                            fontSize = 12.sp,
+                            color = palette.textSecondary,
+                            maxLines = 1
+                        )
+                    }
+                    Icon(
+                        imageVector = if (isCurrent && isPlaying) AppIcons.Pause else AppIcons.Play,
+                        contentDescription = if (isCurrent && isPlaying) "Jeda" else "Putar",
+                        tint = Color.White,
+                        modifier = Modifier.padding(12.dp).size(20.dp)
+                    )
+                }
+            }
+        }
+    }
+}
 
 @Composable
 private fun GenreGrid(loading: Boolean, onGenreClick: (name: String, query: String, accentArgb: Int) -> Unit) {
@@ -710,7 +838,7 @@ private fun GenreGrid(loading: Boolean, onGenreClick: (name: String, query: Stri
             Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
                 column.forEach { genre ->
                     if (loading) {
-                        Box(modifier = Modifier.size(width = 112.dp, height = 44.dp).shimmerBackground(RoundedCornerShape(12.dp)))
+                        Box(modifier = Modifier.size(width = 124.dp, height = 44.dp).shimmerBackground(RoundedCornerShape(12.dp)))
                     } else {
                         GenrePill(
                             genre = genre,
@@ -728,26 +856,21 @@ private fun GenreGrid(loading: Boolean, onGenreClick: (name: String, query: Stri
 @Composable
 private fun GenrePill(genre: Genre, onClick: () -> Unit, modifier: Modifier = Modifier) {
     val shape = RoundedCornerShape(12.dp)
-    val borderBrush = Brush.linearGradient(listOf(genre.accent, genre.accent.copy(alpha = 0.25f)))
+    val palette = LocalSonoraPalette.current
 
-    Box(
+    Row(
         modifier = modifier
-            .size(width = 112.dp, height = 44.dp)
+            .size(width = 124.dp, height = 44.dp)
             .clip(shape)
-            .background(LocalSonoraPalette.current.surface)
-            .border(1.dp, borderBrush, shape)
+            .background(palette.surface)
+            .border(1.dp, palette.border, shape)
             .clickable(onClick = onClick)
-            .padding(horizontal = 8.dp),
-        contentAlignment = Alignment.Center
+            .padding(horizontal = 12.dp),
+        verticalAlignment = Alignment.CenterVertically
     ) {
-        Text(
-            text = genre.name,
-            fontSize = 12.sp,
-            lineHeight = 14.sp,
-            fontWeight = FontWeight.SemiBold,
-            textAlign = TextAlign.Center,
-            maxLines = 2
-        )
+        Box(modifier = Modifier.size(8.dp).clip(CircleShape).background(genre.accent))
+        Spacer(Modifier.width(8.dp))
+        Text(text = genre.name, fontSize = 12.sp, lineHeight = 14.sp, fontWeight = FontWeight.Medium, maxLines = 2)
     }
 }
 

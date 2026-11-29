@@ -7,12 +7,12 @@ import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 
 object Sonora {
-    val Background = Color(0xFF111113)
-    val Surface = Color(0xFF1B1B1E)
-    val SurfaceHigh = Color(0xFF28282C)
-    val Border = Color(0xFF3A3A40)
-    val TextSecondary = Color(0xFF8E8E93)
-    val Accent = Color(0xFFF6F6F6)   // ungu lavender, senada garis diagonal & kartu genre di Beranda
+    val Background = Color(0xFF060606)
+    val Surface = Color(0xFF101010)
+    val SurfaceHigh = Color(0xFF1A1A1A)
+    val Border = Color(0xFF262626)
+    val TextSecondary = Color(0xFFA3A3A3)
+    val Accent = Color(0xFFA3BE9C)   // hijau sage lembut
 }
 
 val SonoraColorScheme = darkColorScheme(

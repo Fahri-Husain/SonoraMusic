@@ -193,6 +193,7 @@ fun SongOptionsSheet(
                     Column(modifier = Modifier.weight(1f)) {
                         Text(
                             text = song.title,
+                            fontFamily = outfitFamily(),
                             fontSize = 16.sp,
                             fontWeight = FontWeight.Bold,
                             maxLines = 1,

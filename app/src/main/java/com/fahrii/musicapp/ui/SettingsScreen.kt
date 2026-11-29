@@ -271,6 +271,7 @@ fun SettingsScreen(
                 Column(verticalArrangement = Arrangement.spacedBy(26.dp)) {
                     Text(
                         text = "Setting",
+                        fontFamily = outfitFamily(),
                         fontSize = 26.sp,
                         lineHeight = 32.sp,
                         fontWeight = FontWeight.SemiBold,
@@ -368,20 +369,6 @@ fun SettingsScreen(
                         )
                     }
 
-                    SettingsSection(title = "Tampilan") {
-                        SettingsItem(
-                            icon = SettingsIcons.Droplet,
-                            title = "Tema dari sampul",
-                            subtitle = "Warna latar dan aksen mengikuti lagu yang diputar",
-                            trailing = {
-                                SonoraSwitch(
-                                    checked = albumTheme,
-                                    onCheckedChange = onAlbumThemeChange,
-                                    label = "Tema dari sampul"
-                                )
-                            }
-                        )
-                    }
 
                     SettingsSection(title = "Lirik") {
                         SettingsItem(

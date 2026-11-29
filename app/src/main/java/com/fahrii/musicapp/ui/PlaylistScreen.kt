@@ -217,6 +217,7 @@ fun PlaylistScreen(
                     ) {
                         Text(
                             text = playlist.name,
+                            fontFamily = outfitFamily(),
                             fontSize = 28.sp,
                             fontWeight = FontWeight.Bold,
                             textAlign = TextAlign.Center,
@@ -588,6 +589,7 @@ private fun PlaylistTrackRow(
             Column(modifier = Modifier.weight(1f)) {
                 Text(
                     text = song.title,
+                    fontFamily = outfitFamily(),
                     fontSize = 15.sp,
                     fontWeight = if (isCurrent) FontWeight.Bold else FontWeight.SemiBold,
                     maxLines = 1,

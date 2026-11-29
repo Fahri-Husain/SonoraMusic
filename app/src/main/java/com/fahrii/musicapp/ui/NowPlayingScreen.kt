@@ -790,6 +790,7 @@ fun NowPlayingScreen(
                 ) {
                     Text(
                         text = s.title,
+                        fontFamily = outfitFamily(),
                         fontSize = 26.sp,
                         fontWeight = FontWeight.Medium,
                         maxLines = 1,
