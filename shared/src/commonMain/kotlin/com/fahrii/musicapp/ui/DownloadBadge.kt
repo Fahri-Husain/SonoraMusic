@@ -10,9 +10,11 @@ import androidx.compose.runtime.compositionLocalOf
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.unit.dp
-import com.fahrii.musicapp.R
+import com.fahrii.musicapp.shared.resources.Res
+import com.fahrii.musicapp.shared.resources.ic_downloaded
+import org.jetbrains.compose.resources.painterResource
+
 
 /** URL semua lagu yang sudah diunduh. Disediakan di AppRoot, dibaca oleh [ArtistLine] di setiap baris lagu. */
 val LocalDownloadedUrls = compositionLocalOf<Set<String>> { emptySet() }
@@ -30,7 +32,7 @@ fun ArtistLine(songUrl: String, content: @Composable (Modifier) -> Unit) {
     }
     Row(verticalAlignment = Alignment.CenterVertically) {
         Icon(
-            painter = painterResource(R.drawable.ic_downloaded),
+            painter = painterResource(Res.drawable.ic_downloaded),
             contentDescription = "Terunduh",
             tint = Color.Unspecified, // ikonnya sudah putih
             // Gambarnya punya ruang kosong ±10% di tepi, jadi dibuat 17dp agar tampak seukuran 14dp

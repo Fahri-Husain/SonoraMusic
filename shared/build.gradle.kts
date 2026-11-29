@@ -39,6 +39,7 @@ kotlin {
             implementation(compose.material3)
             implementation(compose.components.resources)
             implementation(libs.phosphor.icon)
+            implementation(libs.coil.compose)
         }
 
         // Kode khusus JVM (NewPipe, OkHttp) yang dipakai sama persis oleh Android dan desktop.
@@ -49,6 +50,7 @@ kotlin {
             dependencies {
                 implementation(libs.newpipe.extractor)
                 implementation(libs.okhttp)
+                implementation(libs.coil.network.okhttp)
             }
         }
         jvmMain.get().dependsOn(jvmSharedMain)

@@ -19,6 +19,7 @@ dependencies {
     implementation(libs.jna.platform)
     implementation(compose.material3)
     implementation(compose.components.resources)
+    implementation(libs.coil.compose)
 }
 
 compose.desktop {

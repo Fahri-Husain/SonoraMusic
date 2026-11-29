@@ -75,6 +75,11 @@ import com.fahrii.musicapp.shared.resources.ic_search
 import com.fahrii.musicapp.ui.SonoraColorScheme
 import com.fahrii.musicapp.ui.sonoraTypography
 import org.jetbrains.compose.resources.painterResource
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.ui.layout.ContentScale
+import coil3.compose.AsyncImage
+import com.fahrii.musicapp.ui.PlayingThumb
+import com.fahrii.musicapp.ui.shimmerBackground
 
 private val Bg = Sonora.Background
 private val Panel = Sonora.Surface
@@ -217,6 +222,19 @@ private fun PlayerApp(controller: PlaybackController) {
                         .padding(horizontal = 16.dp, vertical = 8.dp),
                     verticalAlignment = Alignment.CenterVertically
                 ) {
+                    if (isCurrent && state.isPlaying) {
+                        PlayingThumb(isPlaying = true, size = 44.dp)
+                    } else {
+                        Box(Modifier.size(44.dp).shimmerBackground(RoundedCornerShape(6.dp))) {
+                            AsyncImage(
+                                model = song.thumbnailUrl,
+                                contentDescription = null,
+                                contentScale = ContentScale.Crop,
+                                modifier = Modifier.matchParentSize()
+                            )
+                        }
+                    }
+                    Spacer(Modifier.width(12.dp))
                     Column(Modifier.weight(1f)) {
                         Txt(song.title, if (isCurrent) Accent else Color.White, 14)
                         Txt(song.artist, Dim, 12)
