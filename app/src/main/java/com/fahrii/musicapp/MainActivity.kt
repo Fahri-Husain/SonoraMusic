@@ -30,6 +30,11 @@ import kotlinx.coroutines.awaitCancellation
 import kotlinx.coroutines.flow.collectLatest
 import kotlinx.coroutines.launch
 import com.fahrii.musicapp.data.getInstance
+import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.runtime.remember
+import androidx.compose.ui.platform.LocalContext
+import com.fahrii.musicapp.ui.AndroidDominantColorResolver
+import com.fahrii.musicapp.ui.LocalDominantColorResolver
 
 class MainActivity : ComponentActivity() {
 
@@ -85,7 +90,11 @@ class MainActivity : ComponentActivity() {
                 typography = sonoraTypography()
             ) {
                 val libraryViewModel: LibraryViewModel = viewModel()
-                AppRoot(playerViewModel, libraryViewModel)
+                val appContext = LocalContext.current.applicationContext
+                val colorResolver = remember(appContext) { AndroidDominantColorResolver(appContext) }
+                CompositionLocalProvider(LocalDominantColorResolver provides colorResolver) {
+                    AppRoot(playerViewModel, libraryViewModel)
+                }
                 // Muncul kalau ada rilis baru di GitHub yang lebih baru dari versi terpasang
                 val updateViewModel: UpdateViewModel = viewModel()
                 UpdatePrompt(updateViewModel)

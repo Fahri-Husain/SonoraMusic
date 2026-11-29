@@ -1,7 +1,5 @@
 package com.fahrii.musicapp.ui
 
-import android.content.Context
-import android.util.LruCache
 import androidx.compose.animation.animateColorAsState
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.layout.Box
@@ -19,7 +17,6 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.drawBehind
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.toArgb
-import androidx.compose.ui.platform.LocalContext
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
@@ -56,10 +53,8 @@ data class SonoraPalette(
          */
         fun fromSeed(seed: Color?): SonoraPalette {
             if (seed == null) return Default
-            val hsv = FloatArray(3)
-            android.graphics.Color.colorToHSV(seed.toArgb(), hsv)
             // Sampul hitam-putih tidak punya rona yang berarti: biarkan tampilan netral seperti biasa
-            if (hsv[1] < 0.1f) return Default
+            if (seed.isGrayish()) return Default
             return SonoraPalette(
                 background = seed.tone(value = 0.16f, maxSaturation = 0.55f),
                 surface = seed.tone(value = 0.22f, maxSaturation = 0.50f),
@@ -73,20 +68,12 @@ data class SonoraPalette(
     }
 }
 
-/** True kalau warna ini nyaris abu-abu (tidak punya rona berarti), jadi tidak layak dijadikan tema. */
-internal fun Color.isGrayish(): Boolean {
-    val hsv = FloatArray(3)
-    android.graphics.Color.colorToHSV(toArgb(), hsv)
-    return hsv[1] < 0.1f
-}
-
 /** Rona sama dengan warna ini, saturasi dibatasi [maxSaturation], kecerahan dipatok ke [value] (0..1). */
 private fun Color.tone(value: Float, maxSaturation: Float): Color {
-    val hsv = FloatArray(3)
-    android.graphics.Color.colorToHSV(toArgb(), hsv)
+    val hsv = toHsv()
     hsv[1] = hsv[1].coerceAtMost(maxSaturation)
     hsv[2] = value
-    return Color(android.graphics.Color.HSVToColor(hsv))
+    return hsvToColor(hsv)
 }
 
 /** Palet saat ini. Baca dari composable kecil saja, karena nilainya berubah tiap frame saat animasi. */
@@ -100,22 +87,26 @@ val LocalSonoraBackground = staticCompositionLocalOf<() -> Color> { { Sonora.Bac
 
 private const val NO_COLOR = 0
 private const val FADE_MS = 600
+private const val SEED_CACHE_SIZE = 32
 
-/** Warna dominan per URL sampul, supaya lagu yang sama tidak dihitung ulang. */
-private val seedCache = LruCache<String, Int>(32)
+/** Warna dominan per URL sampul, supaya lagu yang sama tidak dihitung ulang (LRU, maksimal 32). */
+private val seedCache = object : java.util.LinkedHashMap<String, Int>(SEED_CACHE_SIZE, 0.75f, true) {
+    override fun removeEldestEntry(eldest: MutableMap.MutableEntry<String, Int>?): Boolean =
+        size > SEED_CACHE_SIZE
+}
 
-private suspend fun resolveSeed(context: Context, url: String): Color? {
-    val cached = seedCache.get(url)
+private suspend fun resolveSeed(resolver: DominantColorResolver, url: String): Color? {
+    val cached = synchronized(seedCache) { seedCache[url] }
     if (cached != null && cached != NO_COLOR) return Color(cached)
     val color = try {
-        withContext(Dispatchers.Default) { dominantColorOf(context, listOf(url)) }
+        withContext(Dispatchers.Default) { resolver.resolve(listOf(url)) }
     } catch (e: CancellationException) {
         throw e
     } catch (e: Exception) {
         null
     }
     // Yang gagal tidak disimpan: mungkin cuma jaringan yang sedang putus
-    if (color != null) seedCache.put(url, color.toArgb())
+    if (color != null) synchronized(seedCache) { seedCache[url] = color.toArgb() }
     return color
 }
 
@@ -125,9 +116,9 @@ private suspend fun resolveSeed(context: Context, url: String): Color? {
  */
 @Composable
 fun AlbumThemeHost(coverUrl: String?, content: @Composable () -> Unit) {
-    val context = LocalContext.current
-    val seed by produceState<Color?>(null, coverUrl) {
-        value = if (coverUrl == null) null else resolveSeed(context, coverUrl)
+    val resolver = LocalDominantColorResolver.current
+    val seed by produceState<Color?>(null, coverUrl, resolver) {
+        value = if (coverUrl == null) null else resolveSeed(resolver, coverUrl)
     }
 
     val target = SonoraPalette.fromSeed(seed)
