@@ -122,7 +122,7 @@ import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.Velocity
 import androidx.compose.ui.unit.sp
-import androidx.media3.common.Player
+import com.fahrii.musicapp.player.RepeatMode
 import coil.compose.AsyncImage
 import coil.imageLoader
 import coil.request.ImageRequest
@@ -923,13 +923,13 @@ fun NowPlayingScreen(
                     modifier = Modifier.size(44.dp)
                 ) {
                     Icon(
-                        imageVector = if (state.repeatMode == Player.REPEAT_MODE_ONE) {
+                        imageVector = if (state.repeatMode == RepeatMode.ONE) {
                             AppIcons.RepeatOne
                         } else {
                             AppIcons.Repeat
                         },
                         contentDescription = "Repeat",
-                        tint = Color.White.copy(alpha = if (state.repeatMode != Player.REPEAT_MODE_OFF) 1f else 0.55f),
+                        tint = Color.White.copy(alpha = if (state.repeatMode != RepeatMode.OFF) 1f else 0.55f),
                         modifier = Modifier.size(26.dp)
                     )
                 }

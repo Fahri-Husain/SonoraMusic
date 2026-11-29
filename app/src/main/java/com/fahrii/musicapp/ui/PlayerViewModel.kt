@@ -27,24 +27,8 @@ import kotlinx.coroutines.launch
 import com.fahrii.musicapp.data.HistoryRepository
 import com.fahrii.musicapp.data.ReplayRepository
 import com.fahrii.musicapp.data.getInstance
+import com.fahrii.musicapp.player.RepeatMode
 
-data class PlayerUiState(
-    val currentSong: Song? = null,
-    val isPlaying: Boolean = false,
-    val isBuffering: Boolean = false,
-    val shuffleEnabled: Boolean = false,
-    val repeatMode: Int = Player.REPEAT_MODE_OFF,
-    val hasNext: Boolean = false,
-    /** Lagu yang akan diputar kalau next/previous ditekan; null kalau tidak ada. Dipakai untuk pratinjau saat cover digeser. */
-    val nextSong: Song? = null,
-    val previousSong: Song? = null,
-    /** Seluruh antrean sesuai urutan di pemutar, dan posisi lagu yang sedang diputar di dalamnya. */
-    val queue: List<Song> = emptyList(),
-    val currentIndex: Int = 0,
-    val error: String? = null,
-    /** Dari mana lagu diputar, mis. Playlist "my gweh". */
-    val sourceLabel: String? = null
-)
 
 /** Seek tidak boleh lebih dekat dari ini ke ujung lagu. */
 private const val SEEK_END_MARGIN_MS = 500L
@@ -55,10 +39,6 @@ private const val SEEK_HOLD_MS = 1_500L
 /** Posisi pemutar dianggap sudah sampai di tujuan seek kalau selisihnya sekecil ini. */
 private const val SEEK_SETTLED_MS = 1_500L
 
-data class PlaybackProgress(
-    val positionMs: Long = 0L,
-    val durationMs: Long = 0L
-)
 
 class PlayerViewModel(app: Application) : AndroidViewModel(app) {
 
@@ -109,6 +89,7 @@ class PlayerViewModel(app: Application) : AndroidViewModel(app) {
                 history.record(mediaItem.toSong())
                 replay.onSongStarted(mediaItem.toSong())
             }
+
         }
 
         // Lagu terakhir di antrian selesai (tanpa mode ulang): tidak ada transisi, hanya STATE_ENDED
@@ -383,7 +364,7 @@ class PlayerViewModel(app: Application) : AndroidViewModel(app) {
                 isPlaying = player.isPlaying,
                 isBuffering = player.playbackState == Player.STATE_BUFFERING,
                 shuffleEnabled = player.shuffleModeEnabled,
-                repeatMode = player.repeatMode,
+                repeatMode = player.repeatMode.toRepeatMode(),
                 hasNext = player.hasNextMediaItem(),
                 nextSong = nextSong,
                 previousSong = previousSong,
@@ -414,6 +395,11 @@ class PlayerViewModel(app: Application) : AndroidViewModel(app) {
         thumbnailUrl = mediaMetadata.artworkUri?.toString(),
         durationSeconds = -1
     )
+    private fun Int.toRepeatMode(): RepeatMode = when (this) {
+        Player.REPEAT_MODE_ONE -> RepeatMode.ONE
+        Player.REPEAT_MODE_ALL -> RepeatMode.ALL
+        else -> RepeatMode.OFF
+    }
 
     override fun onCleared() {
         replay.flush()
