@@ -520,6 +520,7 @@ private fun AppRootContent(
                             val normalizeVolume by settingsViewModel.normalizeVolume.collectAsState()
                             val shakeToSkip by settingsViewModel.shakeToSkip.collectAsState()
                             val albumTheme by settingsViewModel.albumTheme.collectAsState()
+                            val playerUiStyle by settingsViewModel.playerUiStyle.collectAsState()
                             val lyricsFontSize by settingsViewModel.lyricsFontSize.collectAsState()
                             val lyricsBlur by settingsViewModel.lyricsBlur.collectAsState()
                             val sleepTimerEndAt by settingsViewModel.sleepTimerEndAt.collectAsState()
@@ -552,6 +553,8 @@ private fun AppRootContent(
                                     onShakeToSkipChange = settingsViewModel::setShakeToSkip,
                                     albumTheme = albumTheme,
                                     onAlbumThemeChange = settingsViewModel::setAlbumTheme,
+                                    playerUiStyle = playerUiStyle,
+                                    onPlayerUiStyleChange = settingsViewModel::setPlayerUiStyle,
                                     lyricsFontSize = lyricsFontSize,
                                     onLyricsFontSizeChange = settingsViewModel::setLyricsFontSize,
                                     lyricsBlur = lyricsBlur,

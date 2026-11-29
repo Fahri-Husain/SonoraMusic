@@ -25,6 +25,12 @@ enum class LyricsFontSize(val label: String, val textSp: Int, val lineHeightSp: 
     LARGE("Besar", 30, 38)
 }
 
+enum class PlayerUiStyle(val label: String, val description: String) {
+    DEFAULT("Default", "Cover melingkar dengan latar mengikuti warna sampul"),
+    OPTION_2("Opsi 2", "Cakram bertumpuk, geser untuk ganti lagu"),
+    OPTION_3("Opsi 3", "Cover kotak dengan gelombang suara dan daftar berikutnya")
+}
+
 /**
  * Pengaturan aplikasi. Dipakai bersama oleh UI dan pemutar, yang berjalan di proses yang sama,
  * jadi perubahan dari halaman Pengaturan langsung terbaca pemutar. Penyimpanan lewat [store]
@@ -78,6 +84,13 @@ class SettingsRepository(private val store: KeyValueStore) {
     private val _albumTheme = MutableStateFlow(store.getBoolean(KEY_ALBUM_THEME, true))
     /** Warna latar dan aksen app mengikuti sampul lagu yang sedang diputar. Bawaan: nyala. */
     val albumTheme: StateFlow<Boolean> = _albumTheme.asStateFlow()
+
+    private val _playerUiStyle = MutableStateFlow(
+        runCatching { PlayerUiStyle.valueOf(store.getString(KEY_PLAYER_UI_STYLE) ?: "") }
+            .getOrDefault(PlayerUiStyle.DEFAULT)
+    )
+    /** Gaya tampilan halaman Sedang Diputar. Bawaan: [PlayerUiStyle.DEFAULT]. */
+    val playerUiStyle: StateFlow<PlayerUiStyle> = _playerUiStyle.asStateFlow()
 
     private val _lyricsFontSize = MutableStateFlow(
         runCatching { LyricsFontSize.valueOf(store.getString(KEY_LYRICS_FONT_SIZE) ?: "") }
@@ -181,6 +194,11 @@ class SettingsRepository(private val store: KeyValueStore) {
         store.putBoolean(KEY_ALBUM_THEME, enabled)
     }
 
+    fun setPlayerUiStyle(style: PlayerUiStyle) {
+        _playerUiStyle.value = style
+        store.putString(KEY_PLAYER_UI_STYLE, style.name)
+    }
+
     fun setLyricsFontSize(size: LyricsFontSize) {
         _lyricsFontSize.value = size
         store.putString(KEY_LYRICS_FONT_SIZE, size.name)
@@ -266,6 +284,7 @@ class SettingsRepository(private val store: KeyValueStore) {
         private const val KEY_DOWNLOAD_WIFI_ONLY = "download_wifi_only"
         private const val KEY_SHAKE_TO_SKIP = "shake_to_skip"
         private const val KEY_ALBUM_THEME = "album_theme"
+        private const val KEY_PLAYER_UI_STYLE = "player_ui_style"
         private const val KEY_LYRICS_FONT_SIZE = "lyrics_font_size"
         private const val KEY_LYRICS_BLUR = "lyrics_blur"
         private const val KEY_EQ_ENABLED = "eq_enabled"

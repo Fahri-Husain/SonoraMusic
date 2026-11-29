@@ -22,6 +22,7 @@ import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.launch
 import java.io.File
 import com.fahrii.musicapp.data.getInstance
+import com.fahrii.musicapp.data.PlayerUiStyle
 
 class SettingsViewModel(app: Application) : AndroidViewModel(app) {
 
@@ -40,6 +41,7 @@ class SettingsViewModel(app: Application) : AndroidViewModel(app) {
     val downloadWifiOnly: StateFlow<Boolean> = repo.downloadWifiOnly
     val shakeToSkip: StateFlow<Boolean> = repo.shakeToSkip
     val albumTheme: StateFlow<Boolean> = repo.albumTheme
+    val playerUiStyle: StateFlow<PlayerUiStyle> = repo.playerUiStyle
     val lyricsFontSize: StateFlow<LyricsFontSize> = repo.lyricsFontSize
     val lyricsBlur: StateFlow<Boolean> = repo.lyricsBlur
     val sleepTimerEndAt: StateFlow<Long> = repo.sleepTimerEndAt
@@ -89,6 +91,8 @@ class SettingsViewModel(app: Application) : AndroidViewModel(app) {
     fun setShakeToSkip(enabled: Boolean) = repo.setShakeToSkip(enabled)
 
     fun setAlbumTheme(enabled: Boolean) = repo.setAlbumTheme(enabled)
+
+    fun setPlayerUiStyle(style: PlayerUiStyle) = repo.setPlayerUiStyle(style)
 
     fun setLyricsFontSize(size: LyricsFontSize) = repo.setLyricsFontSize(size)
 

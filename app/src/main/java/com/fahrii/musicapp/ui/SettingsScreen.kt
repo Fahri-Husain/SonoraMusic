@@ -106,6 +106,10 @@ import java.time.LocalDate
 import kotlin.math.roundToInt
 import androidx.compose.animation.core.Spring
 import androidx.compose.animation.core.spring
+import androidx.compose.animation.core.animateFloatAsState
+import androidx.compose.ui.draw.rotate
+import com.fahrii.musicapp.data.PlayerUiStyle
+import androidx.compose.ui.draw.alpha
 
 /** Data yang bisa dihapus dari halaman Pengaturan; menentukan teks dialog konfirmasinya. */
 private enum class ClearTarget(
@@ -180,6 +184,8 @@ fun SettingsScreen(
     onShakeToSkipChange: (Boolean) -> Unit,
     albumTheme: Boolean,
     onAlbumThemeChange: (Boolean) -> Unit,
+    playerUiStyle: PlayerUiStyle,
+    onPlayerUiStyleChange: (PlayerUiStyle) -> Unit,
     lyricsFontSize: LyricsFontSize,
     onLyricsFontSizeChange: (LyricsFontSize) -> Unit,
     lyricsBlur: Boolean,
@@ -359,6 +365,44 @@ fun SettingsScreen(
                             onClick = { qualityDialog = QualityTarget.STREAM },
                             trailing = { ValueWithChevron(streamQuality.label) }
                         )
+                    }
+
+                    SettingsSection(title = "Tampilan") {
+                        var styleListOpen by remember { mutableStateOf(false) }
+                        var expandedStyle by remember { mutableStateOf<PlayerUiStyle?>(null) }
+
+                        SettingsItem(
+                            icon = SettingsIcons.Phone,
+                            title = "UI Pemutaran",
+                            onClick = { styleListOpen = !styleListOpen },
+                            trailing = {
+                                Row(verticalAlignment = Alignment.CenterVertically) {
+                                    Text(text = playerUiStyle.label, fontSize = 13.sp, color = Sonora.TextSecondary)
+                                    Spacer(Modifier.width(6.dp))
+                                    DropdownChevron(expanded = styleListOpen)
+                                }
+                            }
+                        )
+                        AnimatedVisibility(
+                            visible = styleListOpen,
+                            enter = expandVertically() + fadeIn(),
+                            exit = shrinkVertically() + fadeOut()
+                        ) {
+                            Column {
+                                PlayerUiStyle.entries.forEach { style ->
+                                    SettingsDivider()
+                                    PlayerUiStyleOption(
+                                        style = style,
+                                        selected = playerUiStyle == style,
+                                        expanded = expandedStyle == style,
+                                        onSelect = { onPlayerUiStyleChange(style) },
+                                        onToggleExpanded = {
+                                            expandedStyle = if (expandedStyle == style) null else style
+                                        }
+                                    )
+                                }
+                            }
+                        }
                     }
 
                     SettingsSection(title = "Kontrol") {
@@ -1245,6 +1289,79 @@ private fun SettingsItem(
         }
         if (trailing != null) trailing()
     }
+}
+
+
+
+@Composable
+private fun PlayerUiStyleOption(
+    style: PlayerUiStyle,
+    selected: Boolean,
+    expanded: Boolean,
+    onSelect: () -> Unit,
+    onToggleExpanded: () -> Unit
+) {
+    // Mockup yang tidak dipilih diredupkan supaya yang aktif langsung terlihat
+    val mockAlpha by animateFloatAsState(if (selected) 1f else 0.5f, tween(200), label = "mockAlpha")
+    Column {
+        SettingsItem(
+            icon = SettingsIcons.Phone,
+            title = style.label,
+            subtitle = style.description,
+            onClick = onToggleExpanded,
+            trailing = {
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    Box(modifier = Modifier.width(34.dp), contentAlignment = Alignment.CenterEnd) {
+                        if (selected) {
+                            Text(
+                                text = "Aktif",
+                                fontSize = 13.sp,
+                                maxLines = 1,
+                                softWrap = false,
+                                color = SwitchOnTrack
+                            )
+                        }
+                    }
+                    Spacer(Modifier.width(6.dp))
+                    DropdownChevron(expanded = expanded)
+                }
+            }
+        )
+        AnimatedVisibility(
+            visible = expanded,
+            enter = expandVertically() + fadeIn(),
+            exit = shrinkVertically() + fadeOut()
+        ) {
+            Box(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .padding(bottom = 16.dp),
+                contentAlignment = Alignment.Center
+            ) {
+                PlayerUiMockup(
+                    style = style,
+                    selected = selected,
+                    modifier = Modifier
+                        .alpha(mockAlpha)
+                        .clickable(onClick = onSelect)
+                )
+            }
+        }
+    }
+}
+
+/** Panah dropdown: menghadap bawah saat tertutup, berputar ke atas saat terbuka. */
+@Composable
+private fun DropdownChevron(expanded: Boolean) {
+    val rotation by animateFloatAsState(if (expanded) -90f else 90f, tween(200), label = "chevronRotation")
+    Icon(
+        imageVector = AppIcons.ChevronRight,
+        contentDescription = if (expanded) "Tutup" else "Buka",
+        modifier = Modifier
+            .size(16.dp)
+            .rotate(rotation),
+        tint = ChevronColor
+    )
 }
 
 /** Garis tipis antar item, dimulai sejajar teks (melewati kotak ikon). */
