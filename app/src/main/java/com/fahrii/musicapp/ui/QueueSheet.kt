@@ -52,7 +52,7 @@ import coil.compose.AsyncImage
 import com.fahrii.musicapp.data.Song
 import kotlinx.coroutines.launch
 
-private val QueueSheetColor = Color(0xFF242424)
+private val QueueSheetColor: Color get() = if (Sonora.isDark) Color(0xFF242424) else Color(0xFFFFFFFF)
 
 /** Satu baris antrean dengan id tetap, supaya baris tetap "sama" walau urutannya berpindah saat digeser. */
 private data class QueueEntry(val id: Long, val song: Song)
@@ -138,21 +138,21 @@ fun QueueSheet(
         onDismissRequest = onDismiss,
         sheetState = sheetState,
         containerColor = QueueSheetColor,
-        contentColor = Color.White,
+        contentColor = Sonora.Ink,
         dragHandle = { BottomSheetDefaults.DragHandle() }
     ) {
         Column(modifier = Modifier.fillMaxWidth()) {
             Text(
                 text = "Antrean",
                 fontFamily = outfitFamily(),
-                color = Color.White,
+                color = Sonora.Ink,
                 fontSize = 18.sp,
                 fontWeight = FontWeight.Bold,
                 modifier = Modifier.padding(horizontal = 24.dp)
             )
             Text(
                 text = "${entries.size} lagu",
-                color = Color.White.copy(alpha = 0.6f),
+                color = Sonora.Ink.copy(alpha = 0.6f),
                 fontSize = 13.sp,
                 modifier = Modifier.padding(start = 24.dp, end = 24.dp, bottom = 8.dp)
             )
@@ -231,8 +231,8 @@ private fun QueueRow(
             .fillMaxWidth()
             .background(
                 when {
-                    isDragging -> Color(0xFF353535)
-                    isCurrent -> Color.White.copy(alpha = 0.08f)
+                    isDragging -> if (Sonora.isDark) Color(0xFF353535) else Color(0xFFE2E2DF)
+                    isCurrent -> Sonora.Ink.copy(alpha = 0.08f)
                     else -> Color.Transparent
                 }
             )
@@ -259,7 +259,7 @@ private fun QueueRow(
             Text(
                 text = song.title,
                 fontFamily = outfitFamily(),
-                color = Color.White,
+                color = Sonora.Ink,
                 fontSize = 15.sp,
                 fontWeight = if (isCurrent) FontWeight.Bold else FontWeight.SemiBold,
                 maxLines = 1,
@@ -285,7 +285,7 @@ private fun QueueRow(
                 Icon(
                     imageVector = AppIcons.Close,
                     contentDescription = "Hapus dari antrean",
-                    tint = Color.White.copy(alpha = 0.7f),
+                    tint = Sonora.Ink.copy(alpha = 0.7f),
                     modifier = Modifier.size(18.dp)
                 )
             }
@@ -310,7 +310,7 @@ private fun QueueRow(
             Icon(
                 imageVector = Icons.Filled.DragHandle,
                 contentDescription = "Geser untuk memindahkan",
-                tint = Color.White.copy(alpha = 0.7f),
+                tint = Sonora.Ink.copy(alpha = 0.7f),
                 modifier = Modifier.size(22.dp)
             )
         }

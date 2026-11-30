@@ -86,7 +86,7 @@ fun AlbumScreen(
                             text = state.artist,
                             fontSize = 16.sp,
                             fontWeight = FontWeight.SemiBold,
-                            color = Color.White,
+                            color = Sonora.Ink,
                             maxLines = 1,
                             overflow = TextOverflow.Ellipsis,
                             modifier = Modifier

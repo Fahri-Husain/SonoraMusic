@@ -109,6 +109,7 @@ import androidx.compose.animation.core.spring
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.ui.draw.rotate
 import com.fahrii.musicapp.data.PlayerUiStyle
+import com.fahrii.musicapp.data.ThemeMode
 import androidx.compose.ui.draw.alpha
 
 /** Data yang bisa dihapus dari halaman Pengaturan; menentukan teks dialog konfirmasinya. */
@@ -184,6 +185,8 @@ fun SettingsScreen(
     onShakeToSkipChange: (Boolean) -> Unit,
     albumTheme: Boolean,
     onAlbumThemeChange: (Boolean) -> Unit,
+    themeMode: ThemeMode,
+    onThemeModeChange: (ThemeMode) -> Unit,
     playerUiStyle: PlayerUiStyle,
     onPlayerUiStyleChange: (PlayerUiStyle) -> Unit,
     lyricsFontSize: LyricsFontSize,
@@ -368,6 +371,20 @@ fun SettingsScreen(
                     }
 
                     SettingsSection(title = "Tampilan") {
+                        SettingsItem(
+                            icon = SettingsIcons.Moon,
+                            title = "Tema",
+                            singleLine = true,
+                            trailing = {
+                                SegmentedControl(
+                                    options = ThemeMode.entries,
+                                    selected = themeMode,
+                                    label = { it.label },
+                                    onSelect = onThemeModeChange
+                                )
+                            }
+                        )
+                        SettingsDivider()
                         var styleListOpen by remember { mutableStateOf(false) }
                         var expandedStyle by remember { mutableStateOf<PlayerUiStyle?>(null) }
 
@@ -863,17 +880,17 @@ private fun openUrl(context: Context, url: String) {
 // ---- Warna dan komponen halaman Setting (mengikuti usulan tampilan Setting) ----
 
 private val SectionLabel = Color(0xFF6E6E76)
-private val Hairline = Color.White.copy(alpha = 0.06f)
-private val ChipBackground = Color.White.copy(alpha = 0.05f)
-private val ChipBorder = Color.White.copy(alpha = 0.07f)
-private val ChipIcon = Color(0xFFD6D6DB)
-private val Danger = Color(0xFFEE8A98)
-private val ChevronColor = Color(0xFF55555C)
-private val Ink = Color(0xFFF2F2F4)
-private val ControlOffTrack = Color(0xFF2E2E33)
+private val Hairline: Color get() = Sonora.Ink.copy(alpha = 0.06f)
+private val ChipBackground: Color get() = Sonora.Ink.copy(alpha = 0.05f)
+private val ChipBorder: Color get() = Sonora.Ink.copy(alpha = 0.07f)
+private val ChipIcon: Color get() = if (Sonora.isDark) Color(0xFFD6D6DB) else Color(0xFF3A3A3F)
+private val Danger: Color get() = if (Sonora.isDark) Color(0xFFEE8A98) else Color(0xFFC23B4F)
+private val ChevronColor: Color get() = if (Sonora.isDark) Color(0xFF55555C) else Color(0xFFA0A0A6)
+private val Ink: Color get() = if (Sonora.isDark) Color(0xFFF2F2F4) else Color(0xFF151517)
+private val ControlOffTrack: Color get() = if (Sonora.isDark) Color(0xFF2E2E33) else Color(0xFFD5D5D9)
 private val SwitchOnTrack = Color(0xFF9CAF88) // hijau sage
-private val SliderTick = Color(0xFF5A5A62)
-private val SegmentedBackground = Color(0xFF222226)
+private val SliderTick: Color get() = if (Sonora.isDark) Color(0xFF5A5A62) else Color(0xFFB5B5BA)
+private val SegmentedBackground: Color get() = if (Sonora.isDark) Color(0xFF222226) else Color(0xFFE2E2DF)
 
 private val SliderThumbRadius = 10.dp
 
@@ -898,13 +915,13 @@ private fun CrossfadeHero(
                 // Kilau tipis dari pojok kiri atas
                 drawRect(
                     brush = Brush.radialGradient(
-                        colors = listOf(Color.White.copy(alpha = 0.07f), Color.Transparent),
+                        colors = listOf(Sonora.Ink.copy(alpha = 0.07f), Color.Transparent),
                         center = Offset.Zero,
                         radius = size.width * 0.66f
                     )
                 )
             }
-            .border(1.dp, Color.White.copy(alpha = 0.07f), shape)
+            .border(1.dp, Sonora.Ink.copy(alpha = 0.07f), shape)
             .padding(start = 18.dp, end = 18.dp, top = 18.dp, bottom = 20.dp)
     ) {
         Row(
@@ -970,7 +987,7 @@ private fun CrossfadeFlow(modifier: Modifier = Modifier) {
 
 @Composable
 private fun FlowPill(text: String, fadesToEnd: Boolean, modifier: Modifier = Modifier) {
-    val glow = Color.White.copy(alpha = 0.22f)
+    val glow = Sonora.Ink.copy(alpha = 0.22f)
     Box(
         modifier = modifier
             .fillMaxWidth(0.66f)
@@ -989,7 +1006,7 @@ private fun FlowPill(text: String, fadesToEnd: Boolean, modifier: Modifier = Mod
             lineHeight = 16.sp,
             fontWeight = FontWeight.Medium,
             letterSpacing = 0.2.sp,
-            color = Color.White.copy(alpha = 0.72f),
+            color = Sonora.Ink.copy(alpha = 0.72f),
             maxLines = 1,
             modifier = Modifier.padding(horizontal = 10.dp)
         )
@@ -1091,7 +1108,7 @@ internal fun SonoraSwitch(
     modifier: Modifier = Modifier
 ) {
     val track by animateColorAsState(if (checked) SwitchOnTrack else ControlOffTrack, tween(200), label = "switchTrack")
-    val thumb by animateColorAsState(if (checked) Sonora.Background else SwitchOnTrack, tween(200), label = "switchThumb")
+    val thumb by animateColorAsState(if (checked) Sonora.DarkBackground else SwitchOnTrack, tween(200), label = "switchThumb")
     val thumbSize by animateDpAsState(
         targetValue = if (checked) 22.dp else 16.dp,
         animationSpec = spring(dampingRatio = 0.4f, stiffness = 400f),
@@ -1161,7 +1178,7 @@ private fun <T> SegmentedControl(
                 fontWeight = FontWeight.Medium,
                 maxLines = 1,
                 softWrap = false,
-                color = if (isSelected) Sonora.Background else Sonora.TextSecondary,
+                color = if (isSelected) Sonora.DarkBackground else Sonora.TextSecondary,
                 modifier = Modifier
                     .clip(RoundedCornerShape(8.dp))
                     .background(background)
@@ -1199,7 +1216,7 @@ private fun SoonBadge() {
         letterSpacing = 0.3.sp,
         color = Color(0xFF9A9AA2),
         modifier = Modifier
-            .border(1.dp, Color.White.copy(alpha = 0.12f), CircleShape)
+            .border(1.dp, Sonora.Ink.copy(alpha = 0.12f), CircleShape)
             .padding(horizontal = 10.dp, vertical = 3.dp)
     )
 }

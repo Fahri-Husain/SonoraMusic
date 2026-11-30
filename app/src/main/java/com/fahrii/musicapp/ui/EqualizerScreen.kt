@@ -66,11 +66,11 @@ import kotlin.math.roundToInt
 
 // Warna sama dengan SettingsScreen (di sana private), supaya halaman ini terasa satu keluarga
 private val SectionLabelColor = Color(0xFF6E6E76)
-private val Hairline = Color.White.copy(alpha = 0.06f)
-private val ChipBackground = Color.White.copy(alpha = 0.05f)
-private val ChipBorder = Color.White.copy(alpha = 0.07f)
-private val Ink = Color(0xFFF2F2F4)
-private val ControlOffTrack = Color(0xFF2E2E33)
+private val Hairline: Color get() = Sonora.Ink.copy(alpha = 0.06f)
+private val ChipBackground: Color get() = Sonora.Ink.copy(alpha = 0.05f)
+private val ChipBorder: Color get() = Sonora.Ink.copy(alpha = 0.07f)
+private val Ink: Color get() = if (Sonora.isDark) Color(0xFFF2F2F4) else Color(0xFF151517)
+private val ControlOffTrack: Color get() = if (Sonora.isDark) Color(0xFF2E2E33) else Color(0xFFD5D5D9)
 
 private val BandTrackHeight = 176.dp
 private val BandThumbRadius = 9.dp
@@ -319,7 +319,7 @@ private fun PresetChip(label: String, selected: Boolean, onClick: () -> Unit) {
             text = label,
             fontSize = 13.sp,
             fontWeight = FontWeight.Medium,
-            color = if (selected) Sonora.Background else Ink
+            color = if (selected) Sonora.DarkBackground else Ink
         )
     }
 }
@@ -409,7 +409,7 @@ private fun BandSlider(
                 )
                 // Tanda 0 dB
                 drawRect(
-                    color = Color.White.copy(alpha = 0.28f),
+                    color = Sonora.Ink.copy(alpha = 0.28f),
                     topLeft = Offset(cx - 9.dp.toPx(), zeroY - 0.5.dp.toPx()),
                     size = Size(18.dp.toPx(), 1.dp.toPx())
                 )

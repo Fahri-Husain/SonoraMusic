@@ -248,7 +248,7 @@ private fun ShelfTitle(
                 Icon(
                     painter = painterResource(R.drawable.ic_right_arrow),
                     contentDescription = "Lihat semua",
-                    tint = Color.White,
+                    tint = Sonora.Ink,
                     modifier = Modifier.size(16.dp)
                 )
             }

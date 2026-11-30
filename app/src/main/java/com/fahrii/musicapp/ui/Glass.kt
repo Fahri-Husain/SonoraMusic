@@ -52,7 +52,9 @@ fun Modifier.glass(backdrop: GlassBackdrop, shape: Shape): Modifier = this
             blur(4f.dp.toPx())
             lens(16f.dp.toPx(), 32f.dp.toPx())
         },
-        onDrawSurface = { drawRect(Color.Black.copy(alpha = 0.22f)) }
+        onDrawSurface = {
+            drawRect(if (Sonora.isDark) Color.Black.copy(alpha = 0.22f) else Color.White.copy(alpha = 0.45f))
+        }
     )
     .clip(shape)
     .border(
@@ -95,5 +97,7 @@ fun Modifier.glassFadeBar(backdrop: GlassBackdrop, fadeHeight: Dp = 20.dp): Modi
             vibrancy()
             blur(14f.dp.toPx())
         },
-        onDrawSurface = { drawRect(Color.Black.copy(alpha = 0.30f)) }
+        onDrawSurface = {
+            drawRect(if (Sonora.isDark) Color.Black.copy(alpha = 0.30f) else Color.White.copy(alpha = 0.55f))
+        }
     )

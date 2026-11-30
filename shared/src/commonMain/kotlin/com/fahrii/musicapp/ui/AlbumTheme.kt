@@ -37,7 +37,8 @@ data class SonoraPalette(
     val glow: Color
 ) {
     companion object {
-        val Default = SonoraPalette(
+        /** Getter (bukan nilai tetap) supaya ikut berganti saat tema terang/gelap berubah. */
+        val Default: SonoraPalette get() = SonoraPalette(
             background = Sonora.Background,
             surface = Sonora.Surface,
             surfaceHigh = Sonora.SurfaceHigh,

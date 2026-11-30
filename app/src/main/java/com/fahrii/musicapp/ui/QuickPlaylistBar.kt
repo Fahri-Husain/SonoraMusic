@@ -31,7 +31,7 @@ import androidx.compose.ui.unit.sp
 /** Tinggi bar (di luar inset navigation bar); dipakai layar lain untuk menyisakan ruang. */
 val QuickPlaylistBarHeight = 60.dp
 
-private val BarColor = Color(0xFF242424)
+private val BarColor: Color get() = if (Sonora.isDark) Color(0xFF242424) else Color(0xFFFFFFFF)
 
 /**
  * Bar playlist tujuan di bagian bawah layar.
@@ -62,7 +62,7 @@ fun QuickPlaylistBar(
                 .width(36.dp)
                 .height(4.dp)
                 .clip(CircleShape)
-                .background(Color.White.copy(alpha = 0.3f))
+                .background(Sonora.Ink.copy(alpha = 0.3f))
         )
         Row(
             modifier = Modifier
@@ -82,7 +82,7 @@ fun QuickPlaylistBar(
                     Icon(
                         imageVector = if (added) AppIcons.Check else AppIcons.PlaylistAdd,
                         contentDescription = if (added) "Hapus dari playlist" else "Tambah ke playlist",
-                        tint = Color.White,
+                        tint = Sonora.Ink,
                         modifier = Modifier.size(24.dp)
                     )
                 }
@@ -97,7 +97,7 @@ fun QuickPlaylistBar(
             ) {
                 Text(
                     text = playlistName ?: "Pilih playlist",
-                    color = Color.White.copy(alpha = if (playlistName == null) 0.6f else 1f),
+                    color = Sonora.Ink.copy(alpha = if (playlistName == null) 0.6f else 1f),
                     fontSize = 17.sp,
                     fontWeight = FontWeight.SemiBold,
                     maxLines = 1,

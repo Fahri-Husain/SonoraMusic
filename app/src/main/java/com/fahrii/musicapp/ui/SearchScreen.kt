@@ -243,7 +243,7 @@ private fun SearchField(
     modifier: Modifier = Modifier
 ) {
     val textStyle = MaterialTheme.typography.bodyLarge.copy(
-        color = Color.White,
+        color = Sonora.Ink,
         fontSize = 17.sp,
         fontWeight = FontWeight.Medium
     )
@@ -266,7 +266,7 @@ private fun SearchField(
         Icon(
             imageVector = AppIcons.Search,
             contentDescription = null,
-            tint = Color.White,
+            tint = Sonora.Ink,
             modifier = Modifier.padding(start = 20.dp).size(24.dp)
         )
 
@@ -288,7 +288,7 @@ private fun SearchField(
                 onValueChange = onQueryChange,
                 singleLine = true,
                 textStyle = textStyle,
-                cursorBrush = SolidColor(Color.White),
+                cursorBrush = SolidColor(Sonora.Ink),
                 keyboardOptions = KeyboardOptions(
                     keyboardType = KeyboardType.Text,
                     imeAction = ImeAction.Search,
@@ -314,7 +314,7 @@ private fun SearchField(
                 Icon(
                     painter = painterResource(R.drawable.ic_clear),
                     contentDescription = "Hapus",
-                    tint = Color.White,
+                    tint = Sonora.Ink,
                     modifier = Modifier.size(20.dp)
                 )
             }

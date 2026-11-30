@@ -316,7 +316,7 @@ private fun AppRootContent(
                             val replayStats by libraryViewModel.replayStats.collectAsState()
                             val artistImages by libraryViewModel.artistImages.collectAsState()
                             val songAlbums by libraryViewModel.songAlbums.collectAsState()
-                            Box(Modifier.fillMaxSize()) {
+                            AlwaysDark {
                                 ReplayScreen(
                                     stats = replayStats,
                                     artistImages = artistImages,
@@ -521,6 +521,7 @@ private fun AppRootContent(
                             val shakeToSkip by settingsViewModel.shakeToSkip.collectAsState()
                             val albumTheme by settingsViewModel.albumTheme.collectAsState()
                             val playerUiStyle by settingsViewModel.playerUiStyle.collectAsState()
+                            val themeMode by settingsViewModel.themeMode.collectAsState()
                             val lyricsFontSize by settingsViewModel.lyricsFontSize.collectAsState()
                             val lyricsBlur by settingsViewModel.lyricsBlur.collectAsState()
                             val sleepTimerEndAt by settingsViewModel.sleepTimerEndAt.collectAsState()
@@ -553,6 +554,8 @@ private fun AppRootContent(
                                     onShakeToSkipChange = settingsViewModel::setShakeToSkip,
                                     albumTheme = albumTheme,
                                     onAlbumThemeChange = settingsViewModel::setAlbumTheme,
+                                    themeMode = themeMode,
+                                    onThemeModeChange = settingsViewModel::setThemeMode,
                                     playerUiStyle = playerUiStyle,
                                     onPlayerUiStyleChange = settingsViewModel::setPlayerUiStyle,
                                     lyricsFontSize = lyricsFontSize,
@@ -769,20 +772,29 @@ private fun AppRootContent(
                 ) {
                     ProvideCoverVisibilityScope(this@AnimatedVisibility) {
                         BackHandler { showPlayer = false }
-                        NowPlayingScreen(
-                            viewModel = playerViewModel,
-                            libraryViewModel = libraryViewModel,
-                            onBack = { showPlayer = false },
-                            onOpenMenu = { songMenu.show(it) },
-                            onOpenArtist = { name ->
-                                showPlayer = false
-                                navController.navigate("artist/${Uri.encode(name)}")
-                            },
-                            modifier = Modifier
-                                .pointerInput(Unit) {}
-                                .background(Sonora.Background)
-                                .navigationBarsPadding()
-                        )
+                        // Opsi 2 punya tampilan terang sendiri saat tema terang; gaya lain selalu gelap
+                        val playerContext = LocalContext.current
+                        val playerStyle by remember(playerContext) {
+                            SettingsRepository.getInstance(playerContext.applicationContext).playerUiStyle
+                        }.collectAsState()
+                        val lightDisc = playerStyle == com.fahrii.musicapp.data.PlayerUiStyle.OPTION_2 && !Sonora.isDark
+                        AlwaysDark(
+                            background = if (lightDisc) androidx.compose.ui.graphics.Color(0xFFEEEEEF) else Sonora.DarkBackground
+                        ) {
+                            NowPlayingScreen(
+                                viewModel = playerViewModel,
+                                libraryViewModel = libraryViewModel,
+                                onBack = { showPlayer = false },
+                                onOpenMenu = { songMenu.show(it) },
+                                onOpenArtist = { name ->
+                                    showPlayer = false
+                                    navController.navigate("artist/${Uri.encode(name)}")
+                                },
+                                modifier = Modifier
+                                    .pointerInput(Unit) {}
+                                    .navigationBarsPadding()
+                            )
+                        }
                     }
                 }
 

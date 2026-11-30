@@ -70,7 +70,7 @@ import java.util.Locale
 private const val HERO_GRAYSCALE = false
 
 private val HeroImageHeight = 420.dp
-private val BioColor = Color(0xFFD0D0D5)
+private val BioColor: Color get() = if (Sonora.isDark) Color(0xFFD0D0D5) else Color(0xFF3A3A3F)
 private val GrayFilter = ColorFilter.colorMatrix(ColorMatrix().apply { setToSaturation(0f) })
 
 /** Bayangan tipis supaya teks kecil di atas foto tetap terbaca walau fotonya terang. */
@@ -199,7 +199,7 @@ fun ArtistScreen(
                     Icon(
                         imageVector = AppIcons.BackArrow,
                         contentDescription = "Kembali",
-                        tint = Color.White,
+                        tint = Sonora.Ink,
                         modifier = Modifier.size(20.dp).alpha(barAlpha)
                     )
                 }
@@ -243,7 +243,7 @@ fun ArtistScreen(
             Icon(
                 imageVector = AppIcons.BackArrow,
                 contentDescription = "Kembali",
-                tint = Color.White,
+                tint = Sonora.Ink,
                 modifier = Modifier.size(20.dp)
             )
         }
@@ -369,9 +369,9 @@ private fun ArtistPill(
     // layer saat `enabled` berubah (mis. lagu selesai dimuat), dan itu membuat background + border
     // pill tidak tergambar sampai layar dibuka ulang.
     val fade = if (enabled) 1f else 0.4f
-    val background = if (filled) Color.White.copy(alpha = fade) else Color.White.copy(alpha = 0.08f * fade)
-    val content = (if (filled) Color.Black else Color.White).copy(alpha = fade)
-    val borderColor = Color.White.copy(alpha = 0.25f * fade)
+    val background = if (filled) Sonora.Ink.copy(alpha = fade) else Sonora.Ink.copy(alpha = 0.08f * fade)
+    val content = (if (filled) Sonora.OnInk else Sonora.Ink).copy(alpha = fade)
+    val borderColor = Sonora.Ink.copy(alpha = 0.25f * fade)
 
     Row(
         modifier = Modifier

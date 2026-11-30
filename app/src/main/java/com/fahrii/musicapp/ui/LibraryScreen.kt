@@ -377,7 +377,7 @@ private fun LibraryPill(text: String, selected: Boolean, onClick: () -> Unit) {
     val outline = MaterialTheme.colorScheme.onSurfaceVariant
     val background by animateColorAsState(if (selected) PillSelected else Color.Transparent, tween(250), label = "pillBg")
     val borderColor by animateColorAsState(if (selected) PillSelected else outline, tween(250), label = "pillBorder")
-    val textColor by animateColorAsState(if (selected) Color.Black else Color.White, tween(250), label = "pillText")
+    val textColor by animateColorAsState(if (selected) Color.Black else Sonora.Ink, tween(250), label = "pillText")
     // Pil yang dipilih membesar sedikit dengan pantulan, yang lain sedikit mengecil
     val scale by animateFloatAsState(
         targetValue = if (selected) 1f else 0.95f,

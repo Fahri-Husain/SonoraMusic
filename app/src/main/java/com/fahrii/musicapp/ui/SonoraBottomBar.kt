@@ -187,8 +187,8 @@ private fun NavPill(
     val fraction = (pillOffset / BarItemWidth).coerceIn(0f, 1f)
     val homeWeight = (1f - fraction) * pillAlpha
     val collectionWeight = fraction * pillAlpha
-    val homeTint = colorLerp(Color.White, SageGreen, homeWeight)
-    val collectionTint = colorLerp(Color.White, SageGreen, collectionWeight)
+    val homeTint = colorLerp(Sonora.Ink, SageGreen, homeWeight)
+    val collectionTint = colorLerp(Sonora.Ink, SageGreen, collectionWeight)
 
     Box(
         modifier = Modifier
@@ -208,10 +208,12 @@ private fun NavPill(
                     backdrop = backdrop,
                     shape = { CircleShape },
                     effects = { blur(32f.dp.toPx()) },                         // sebelumnya 12f
-                    onDrawSurface = { drawRect(Color.Black.copy(alpha = 0.55f)) } // sebelumnya 0.30f
+                    onDrawSurface = {
+                        drawRect(if (Sonora.isDark) Color.Black.copy(alpha = 0.55f) else Color.White.copy(alpha = 0.6f))
+                    }
                 )
                 .clip(CircleShape)
-                .border(1.dp, Color.White.copy(alpha = 0.10f), CircleShape)
+                .border(1.dp, Sonora.Ink.copy(alpha = 0.10f), CircleShape)
         )
 
         Row(
@@ -270,7 +272,7 @@ private fun SearchCircle(
         modifier = Modifier
             .size(CircleSize)
             .glass(backdrop, CircleShape)
-            .background(Color.White.copy(alpha = highlight), CircleShape)
+            .background(Sonora.Ink.copy(alpha = highlight), CircleShape)
             .clickable(
                 interactionSource = remember { MutableInteractionSource() },
                 indication = null,
@@ -282,8 +284,8 @@ private fun SearchCircle(
             on = R.drawable.ic_search,
             off = R.drawable.ic_search,
             selected = searchSelected,
-            selectedTint = Color.White,
-            unselectedTint = Color.White
+            selectedTint = Sonora.Ink,
+            unselectedTint = Sonora.Ink
         )
     }
 }

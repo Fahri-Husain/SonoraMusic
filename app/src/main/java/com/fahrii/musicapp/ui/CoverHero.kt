@@ -140,11 +140,11 @@ fun HeroActions(
             modifier = Modifier
                 .size(54.dp)
                 .clip(CircleShape)
-                .background(Color.White.copy(alpha = 0.12f))
+                .background(Sonora.Ink.copy(alpha = 0.12f))
                 .clickable(enabled = enabled, onClick = onShuffle),
             contentAlignment = Alignment.Center
         ) {
-            Icon(AppIcons.Shuffle, contentDescription = "Acak", tint = Color.White, modifier = Modifier.size(22.dp))
+            Icon(AppIcons.Shuffle, contentDescription = "Acak", tint = Sonora.Ink, modifier = Modifier.size(22.dp))
         }
         Spacer(Modifier.width(14.dp))
         Row(
@@ -153,14 +153,14 @@ fun HeroActions(
                 .width(200.dp)
                 .height(54.dp)
                 .clip(CircleShape)
-                .background(Color.White)
+                .background(Sonora.Ink)
                 .clickable(enabled = enabled, onClick = onPlay),
             horizontalArrangement = Arrangement.Center,
             verticalAlignment = Alignment.CenterVertically
         ) {
-            Icon(AppIcons.Play, contentDescription = null, tint = Color.Black, modifier = Modifier.size(20.dp))
+            Icon(AppIcons.Play, contentDescription = null, tint = Sonora.OnInk, modifier = Modifier.size(20.dp))
             Spacer(Modifier.width(8.dp))
-            Text(playLabel, color = Color.Black, fontSize = 16.sp, fontWeight = FontWeight.SemiBold)
+            Text(playLabel, color = Sonora.OnInk, fontSize = 16.sp, fontWeight = FontWeight.SemiBold)
         }
         if (onDownload != null) {
             Spacer(Modifier.width(14.dp))
@@ -168,11 +168,11 @@ fun HeroActions(
                 modifier = Modifier
                     .size(54.dp)
                     .clip(CircleShape)
-                    .background(Color.White.copy(alpha = 0.12f))
+                    .background(Sonora.Ink.copy(alpha = 0.12f))
                     .clickable(onClick = onDownload),
                 contentAlignment = Alignment.Center
             ) {
-                Icon(AppIcons.Download, contentDescription = "Unduh", tint = Color.White, modifier = Modifier.size(22.dp))
+                Icon(AppIcons.Download, contentDescription = "Unduh", tint = Sonora.Ink, modifier = Modifier.size(22.dp))
             }
         }
     }
@@ -234,7 +234,7 @@ fun BoxScope.HeroTopBars(
                 Icon(
                     imageVector = AppIcons.BackArrow,
                     contentDescription = "Kembali",
-                    tint = Color.White,
+                    tint = Sonora.Ink,
                     modifier = Modifier.size(20.dp).alpha(barAlpha)
                 )
             }
@@ -278,7 +278,7 @@ fun BoxScope.HeroTopBars(
         Icon(
             imageVector = AppIcons.BackArrow,
             contentDescription = "Kembali",
-            tint = Color.White,
+            tint = Sonora.Ink,
             modifier = Modifier.size(20.dp)
         )
     }

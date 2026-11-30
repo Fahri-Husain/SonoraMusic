@@ -156,7 +156,7 @@ fun PickDetailScreen(
                     Icon(
                         imageVector = AppIcons.BackArrow,
                         contentDescription = "Kembali",
-                        tint = Color.White,
+                        tint = Sonora.Ink,
                         modifier = Modifier.size(20.dp).alpha(barAlpha)
                     )
                 }
@@ -201,7 +201,7 @@ fun PickDetailScreen(
             Icon(
                 imageVector = AppIcons.BackArrow,
                 contentDescription = "Kembali",
-                tint = Color.White,
+                tint = Sonora.Ink,
                 modifier = Modifier.size(20.dp)
             )
         }
@@ -237,7 +237,7 @@ private fun PickHero(
                 text = pick.subtitle,
                 fontSize = 15.sp,
                 fontWeight = FontWeight.SemiBold,
-                color = Color.White,
+                color = Sonora.Ink,
                 textAlign = TextAlign.Center
             )
             Spacer(Modifier.height(2.dp))

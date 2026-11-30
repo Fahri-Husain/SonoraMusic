@@ -228,7 +228,7 @@ fun PlaylistScreen(
                             text = "Playlist Kamu",
                             fontSize = 15.sp,
                             fontWeight = FontWeight.SemiBold,
-                            color = Color.White,
+                            color = Sonora.Ink,
                             textAlign = TextAlign.Center
                         )
                         if (playlist.createdAt > 0L) {
@@ -264,7 +264,7 @@ fun PlaylistScreen(
                             Row(
                                 modifier = Modifier
                                     .clip(CircleShape)
-                                    .background(Color.White.copy(alpha = 0.12f))
+                                    .background(Sonora.Ink.copy(alpha = 0.12f))
                                     .clickable { sortMenuOpen = true }
                                     .padding(horizontal = 18.dp, vertical = 12.dp),
                                 verticalAlignment = Alignment.CenterVertically
@@ -370,15 +370,15 @@ fun PlaylistScreen(
                     Icon(
                         imageVector = AppIcons.Search,
                         contentDescription = null,
-                        tint = Color.White,
+                        tint = Sonora.Ink,
                         modifier = Modifier.padding(start = 14.dp).size(18.dp)
                     )
                     BasicTextField(
                         value = query,
                         onValueChange = { query = it },
                         singleLine = true,
-                        textStyle = TextStyle(color = Color.White, fontSize = 15.sp),
-                        cursorBrush = SolidColor(Color.White),
+                        textStyle = TextStyle(color = Sonora.Ink, fontSize = 15.sp),
+                        cursorBrush = SolidColor(Sonora.Ink),
                         modifier = Modifier
                             .weight(1f)
                             .padding(horizontal = 10.dp)
@@ -402,7 +402,7 @@ fun PlaylistScreen(
                             },
                         contentAlignment = Alignment.Center
                     ) {
-                        Icon(AppIcons.Close, contentDescription = "Tutup pencarian", tint = Color.White, modifier = Modifier.size(16.dp))
+                        Icon(AppIcons.Close, contentDescription = "Tutup pencarian", tint = Sonora.Ink, modifier = Modifier.size(16.dp))
                     }
                 }
             }
@@ -429,7 +429,7 @@ fun PlaylistScreen(
                             .clickable { searching = true },
                         contentAlignment = Alignment.Center
                     ) {
-                        Icon(AppIcons.Search, contentDescription = "Cari", tint = Color.White, modifier = Modifier.size(18.dp))
+                        Icon(AppIcons.Search, contentDescription = "Cari", tint = Sonora.Ink, modifier = Modifier.size(18.dp))
                     }
                     Box(
                         modifier = Modifier
@@ -438,7 +438,7 @@ fun PlaylistScreen(
                             .clickable { showPlaylistMenu = true },
                         contentAlignment = Alignment.Center
                     ) {
-                        Icon(AppIcons.MoreVert, contentDescription = "Opsi", tint = Color.White, modifier = Modifier.size(18.dp))
+                        Icon(AppIcons.MoreVert, contentDescription = "Opsi", tint = Sonora.Ink, modifier = Modifier.size(18.dp))
                     }
                 }
             }
@@ -631,7 +631,7 @@ private fun PlaylistTrackRow(
         HorizontalDivider(
             modifier = Modifier.padding(horizontal = 20.dp),
             thickness = 0.5.dp,
-            color = Color.White.copy(alpha = 0.08f)
+            color = Sonora.Ink.copy(alpha = 0.08f)
         )
     }
 }

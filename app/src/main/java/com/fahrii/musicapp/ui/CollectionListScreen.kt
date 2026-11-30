@@ -129,14 +129,14 @@ fun CollectionListScreen(
                     modifier = Modifier
                         .size(38.dp)
                         .clip(CircleShape)
-                        .background(Color.White)
+                        .background(Sonora.Ink)
                         .clickable { onPlay(songs, 0) },
                     contentAlignment = Alignment.Center
                 ) {
                     Icon(
                         AppIcons.Play,
                         contentDescription = "Putar semua",
-                        tint = Color.Black,
+                        tint = Sonora.OnInk,
                         modifier = Modifier.size(18.dp)
                     )
                 }

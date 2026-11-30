@@ -26,6 +26,20 @@ enum class LyricsFontSize(val label: String, val textSp: Int, val lineHeightSp: 
     LARGE("Besar", 30, 38)
 }
 
+/** Pilihan tema aplikasi. [SYSTEM] mengikuti pengaturan gelap/terang di sistem. */
+enum class ThemeMode(val label: String) {
+    DARK("Gelap"),
+    LIGHT("Terang"),
+    SYSTEM("Sistem");
+
+    /** True kalau tema yang berlaku adalah gelap, dengan [systemDark] = sistem sedang mode gelap. */
+    fun resolveDark(systemDark: Boolean): Boolean = when (this) {
+        DARK -> true
+        LIGHT -> false
+        SYSTEM -> systemDark
+    }
+}
+
 enum class PlayerUiStyle(val label: String, val description: String) {
     DEFAULT("Default", "Cover melingkar dengan latar mengikuti warna sampul"),
     OPTION_2("Opsi 2", "Cakram bertumpuk, geser untuk ganti lagu, lirik sebaris di bawah kontrol"),
@@ -92,6 +106,13 @@ class SettingsRepository(private val store: KeyValueStore) {
     )
     /** Gaya tampilan halaman Sedang Diputar. Bawaan: [PlayerUiStyle.DEFAULT]. */
     val playerUiStyle: StateFlow<PlayerUiStyle> = _playerUiStyle.asStateFlow()
+
+    private val _themeMode = MutableStateFlow(
+        runCatching { ThemeMode.valueOf(store.getString(KEY_THEME_MODE) ?: "") }
+            .getOrDefault(ThemeMode.DARK)
+    )
+    /** Tema aplikasi: gelap, terang, atau mengikuti sistem. Bawaan: gelap (tampilan sebelum ada pilihan). */
+    val themeMode: StateFlow<ThemeMode> = _themeMode.asStateFlow()
 
     private val _lyricsFontSize = MutableStateFlow(
         runCatching { LyricsFontSize.valueOf(store.getString(KEY_LYRICS_FONT_SIZE) ?: "") }
@@ -200,6 +221,11 @@ class SettingsRepository(private val store: KeyValueStore) {
         store.putString(KEY_PLAYER_UI_STYLE, style.name)
     }
 
+    fun setThemeMode(mode: ThemeMode) {
+        _themeMode.value = mode
+        store.putString(KEY_THEME_MODE, mode.name)
+    }
+
     fun setLyricsFontSize(size: LyricsFontSize) {
         _lyricsFontSize.value = size
         store.putString(KEY_LYRICS_FONT_SIZE, size.name)
@@ -286,6 +312,7 @@ class SettingsRepository(private val store: KeyValueStore) {
         private const val KEY_SHAKE_TO_SKIP = "shake_to_skip"
         private const val KEY_ALBUM_THEME = "album_theme"
         private const val KEY_PLAYER_UI_STYLE = "player_ui_style"
+        private const val KEY_THEME_MODE = "theme_mode"
         private const val KEY_LYRICS_FONT_SIZE = "lyrics_font_size"
         private const val KEY_LYRICS_BLUR = "lyrics_blur"
         private const val KEY_EQ_ENABLED = "eq_enabled"

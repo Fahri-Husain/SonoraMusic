@@ -18,8 +18,8 @@ fun NavIcon(
     off: Int,
     selected: Boolean,
     modifier: Modifier = Modifier,
-    selectedTint: Color = Color.White,
-    unselectedTint: Color = Color.White.copy(alpha = 0.7f),
+    selectedTint: Color = Sonora.Ink,
+    unselectedTint: Color = Sonora.Ink.copy(alpha = 0.7f),
     /** Kalau diisi, dipakai langsung tanpa animasi sendiri (bar bawah: warna ikut posisi pil). */
     tint: Color? = null
 ) {

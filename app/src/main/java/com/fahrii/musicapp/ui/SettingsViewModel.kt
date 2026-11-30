@@ -15,6 +15,7 @@ import com.fahrii.musicapp.data.EqPreset
 import com.fahrii.musicapp.data.EqualizerState
 import com.fahrii.musicapp.data.LyricsFontSize
 import com.fahrii.musicapp.data.SettingsRepository
+import com.fahrii.musicapp.data.ThemeMode
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
@@ -42,6 +43,7 @@ class SettingsViewModel(app: Application) : AndroidViewModel(app) {
     val shakeToSkip: StateFlow<Boolean> = repo.shakeToSkip
     val albumTheme: StateFlow<Boolean> = repo.albumTheme
     val playerUiStyle: StateFlow<PlayerUiStyle> = repo.playerUiStyle
+    val themeMode: StateFlow<ThemeMode> = repo.themeMode
     val lyricsFontSize: StateFlow<LyricsFontSize> = repo.lyricsFontSize
     val lyricsBlur: StateFlow<Boolean> = repo.lyricsBlur
     val sleepTimerEndAt: StateFlow<Long> = repo.sleepTimerEndAt
@@ -93,6 +95,8 @@ class SettingsViewModel(app: Application) : AndroidViewModel(app) {
     fun setAlbumTheme(enabled: Boolean) = repo.setAlbumTheme(enabled)
 
     fun setPlayerUiStyle(style: PlayerUiStyle) = repo.setPlayerUiStyle(style)
+
+    fun setThemeMode(mode: ThemeMode) = repo.setThemeMode(mode)
 
     fun setLyricsFontSize(size: LyricsFontSize) = repo.setLyricsFontSize(size)
 

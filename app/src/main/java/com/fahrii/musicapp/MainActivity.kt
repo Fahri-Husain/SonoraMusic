@@ -2,6 +2,7 @@ package com.fahrii.musicapp
 
 import android.Manifest
 import android.content.pm.PackageManager
+import android.content.res.Configuration
 import android.os.Build
 import android.os.Bundle
 import android.view.HapticFeedbackConstants
@@ -11,7 +12,11 @@ import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.activity.viewModels
+import androidx.compose.foundation.isSystemInDarkTheme
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.runtime.DisposableEffect
+import androidx.compose.runtime.collectAsState
+import androidx.compose.runtime.getValue
 import androidx.core.content.ContextCompat
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.lifecycleScope
@@ -23,7 +28,8 @@ import com.fahrii.musicapp.ui.AppRoot
 import com.fahrii.musicapp.ui.sonoraTypography
 import com.fahrii.musicapp.ui.LibraryViewModel
 import com.fahrii.musicapp.ui.PlayerViewModel
-import com.fahrii.musicapp.ui.SonoraColorScheme
+import com.fahrii.musicapp.ui.Sonora
+import com.fahrii.musicapp.ui.sonoraColorScheme
 import com.fahrii.musicapp.ui.UpdatePrompt
 import com.fahrii.musicapp.ui.UpdateViewModel
 import kotlinx.coroutines.awaitCancellation
@@ -58,10 +64,13 @@ class MainActivity : ComponentActivity() {
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
-        enableEdgeToEdge(
-            statusBarStyle = SystemBarStyle.dark(android.graphics.Color.TRANSPARENT),
-            navigationBarStyle = SystemBarStyle.dark(android.graphics.Color.TRANSPARENT)
-        )
+        // Tema awal ditentukan sebelum layar pertama tampil, supaya tidak ada kedipan gelap/terang
+        val initialSettings = SettingsRepository.getInstance(applicationContext)
+        val systemDarkNow = (resources.configuration.uiMode and Configuration.UI_MODE_NIGHT_MASK) ==
+                Configuration.UI_MODE_NIGHT_YES
+        val initialDark = initialSettings.themeMode.value.resolveDark(systemDarkNow)
+        Sonora.isDark = initialDark
+        applyEdgeToEdge(initialDark)
         requestNotificationPermissionIfNeeded()
         // Muat nama artis kolaborasi dari file sebelum layar pertama tampil, supaya tidak ada delay
         ArtistNames.init(applicationContext.filesDir)
@@ -85,8 +94,16 @@ class MainActivity : ComponentActivity() {
         }
 
         setContent {
+            val themeMode by settings.themeMode.collectAsState()
+            val dark = themeMode.resolveDark(isSystemInDarkTheme())
+            // Diatur sebelum layar di bawahnya digambar, jadi semua Sonora.* langsung memakai tema baru
+            Sonora.isDark = dark
+            DisposableEffect(dark) {
+                applyEdgeToEdge(dark)
+                onDispose { }
+            }
             MaterialTheme(
-                colorScheme = SonoraColorScheme,
+                colorScheme = sonoraColorScheme(dark),
                 typography = sonoraTypography()
             ) {
                 val libraryViewModel: LibraryViewModel = viewModel()
@@ -100,6 +117,15 @@ class MainActivity : ComponentActivity() {
                 UpdatePrompt(updateViewModel)
             }
         }
+    }
+
+    /** Bar status dan navigasi transparan; ikonnya putih di tema gelap, gelap di tema terang. */
+    private fun applyEdgeToEdge(dark: Boolean) {
+        val transparent = android.graphics.Color.TRANSPARENT
+        enableEdgeToEdge(
+            statusBarStyle = if (dark) SystemBarStyle.dark(transparent) else SystemBarStyle.light(transparent, transparent),
+            navigationBarStyle = if (dark) SystemBarStyle.dark(transparent) else SystemBarStyle.light(transparent, transparent)
+        )
     }
 
     private fun requestNotificationPermissionIfNeeded() {

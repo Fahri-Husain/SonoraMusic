@@ -445,7 +445,7 @@ fun ReplayScreen(
                                                     .fillMaxWidth()
                                                     .padding(start = 88.dp)
                                                     .height(1.dp)
-                                                    .background(Sonora.Border.copy(alpha = 0.6f))
+                                                    .background(Sonora.DarkBorder.copy(alpha = 0.6f))
                                             )
                                         }
                                     }
@@ -729,7 +729,7 @@ private fun FullArtistRow(
             modifier = Modifier
                 .size(56.dp)
                 .clip(CircleShape)
-                .background(Sonora.SurfaceHigh),
+                .background(Sonora.DarkSurfaceHigh),
             contentAlignment = Alignment.Center
         ) {
             if (imageUrl != null) {
@@ -782,7 +782,7 @@ private fun FullAlbumRow(rank: Int, album: TopAlbum, onClick: () -> Unit) {
             modifier = Modifier
                 .size(56.dp)
                 .clip(RoundedCornerShape(8.dp))
-                .background(Sonora.SurfaceHigh)
+                .background(Sonora.DarkSurfaceHigh)
         ) {
             if (album.coverUrl != null) {
                 AsyncImage(
@@ -853,8 +853,8 @@ private fun ArtistCard(rank: Int, artist: MonthArtist, imageUrl: String?, onClic
             .width(150.dp)
             .height(200.dp)
             .clip(shape)
-            .background(Sonora.SurfaceHigh)
-            .border(1.dp, Sonora.Border, shape)
+            .background(Sonora.DarkSurfaceHigh)
+            .border(1.dp, Sonora.DarkBorder, shape)
             .clickable(onClick = onClick)
     ) {
         if (imageUrl != null) {
@@ -925,8 +925,8 @@ private fun AlbumCard(rank: Int, album: TopAlbum, onClick: () -> Unit) {
             modifier = Modifier
                 .size(150.dp)
                 .clip(shape)
-                .background(Sonora.SurfaceHigh)
-                .border(1.dp, Sonora.Border, shape)
+                .background(Sonora.DarkSurfaceHigh)
+                .border(1.dp, Sonora.DarkBorder, shape)
         ) {
             if (album.coverUrl != null) {
                 AsyncImage(
@@ -1133,7 +1133,7 @@ private fun AlbumDetailScreen(
                             if (full != null && totalSec > 0) append(" · ${totalSec / 60} mnt")
                         }
                         if (tracks.isNotEmpty()) {
-                            Text(text = info, fontSize = 14.sp, color = Sonora.TextSecondary, modifier = Modifier.padding(top = 2.dp))
+                            Text(text = info, fontSize = 14.sp, color = Sonora.DarkTextSecondary, modifier = Modifier.padding(top = 2.dp))
                         }
                         Text(
                             text = "Kamu mendengarkan ${minutesLabel(album.listenedMs)} · $monthLabel",

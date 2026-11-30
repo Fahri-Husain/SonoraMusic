@@ -145,14 +145,14 @@ fun MiniPlayer(
                 CircularProgressIndicator(
                     modifier = Modifier.size(24.dp),
                     strokeWidth = 2.dp,
-                    color = Color.White
+                    color = Sonora.Ink
                 )
             } else {
                 IconButton(onClick = onToggle) {
                     Icon(
                         imageVector = if (state.isPlaying) AppIcons.Pause else AppIcons.Play,
                         contentDescription = if (state.isPlaying) "Pause" else "Play",
-                        tint = Color.White
+                        tint = Sonora.Ink
                     )
                 }
             }

@@ -143,17 +143,26 @@ private fun DrawScope.drawDefaultMock() {
 }
 
 // ---------------------------------------------------------------------------------------------
-// Opsi 2: cakram bertumpuk + seekbar melengkung (latar terang, cover berikutnya mengintip di atas)
+// Opsi 2: cakram bertumpuk + seekbar melengkung (mengikuti tema, cover berikutnya mengintip di atas)
 // ---------------------------------------------------------------------------------------------
 
 private fun DrawScope.drawStackedDiscMock() {
-    drawRect(
-        Brush.verticalGradient(
-            listOf(Color(0xFFD5D5D8), Color(0xFFEEEEEF)),
-            startY = 0f,
-            endY = MOCK_H
+    // Mengikuti tema: gelap (latar beranda, ikon putih, garis sage) atau terang (tampilan awal)
+    val dark = Sonora.isDark
+    val ink = if (dark) Color.White else Color.Black
+    val bg = if (dark) Color(0xFF060606) else Color.White
+    val track = if (dark) Color(0xFFA3BE9C) else Color.Black
+    if (dark) {
+        drawRect(bg)
+    } else {
+        drawRect(
+            Brush.verticalGradient(
+                listOf(Color(0xFFD5D5D8), Color(0xFFEEEEEF)),
+                startY = 0f,
+                endY = MOCK_H
+            )
         )
-    )
+    }
 
     // Empat cakram: cakram utama (R = 38) + tiga cakram belakang berskala 0.895. Tumpukan menempel ke tepi
     // atas layar: cakram ke-4 naik sampai bar notifikasi dan sedikit terpotong. Jarak antar pusat mengikuti
@@ -170,7 +179,7 @@ private fun DrawScope.drawStackedDiscMock() {
     // kotak abunya tidak kelihatan.
     drawRect(
         Brush.verticalGradient(
-            listOf(Color.Black.copy(alpha = 0.16f), Color.Black.copy(alpha = 0.30f)),
+            listOf(track.copy(alpha = if (dark) 0.18f else 0.16f), track.copy(alpha = if (dark) 0.32f else 0.30f)),
             startY = c3,
             endY = cy
         ),
@@ -192,10 +201,10 @@ private fun DrawScope.drawStackedDiscMock() {
     drawCircle(Color(0xFFE5392B), radius = rBack, center = Offset(64f, c1))
     dot(64f, c1 - 2f, 8f, Color.White)
     dot(64f, c1 - 2f, 3.2f, Color(0xFFE5392B))
-    // Bayangan putih (glow) di sekeliling cakram utama
+    // Bayangan sage lembut (glow) di sekeliling cakram utama
     drawCircle(
         Brush.radialGradient(
-            0.8f to Color.White.copy(alpha = 0.9f),
+            0.8f to (if (dark) Color(0xFFA3BE9C).copy(alpha = 0.28f) else Color.White.copy(alpha = 0.9f)),
             1f to Color.Transparent,
             center = Offset(64f, cy),
             radius = r * 1.15f
@@ -215,11 +224,11 @@ private fun DrawScope.drawStackedDiscMock() {
     val arcTopLeft = Offset(64f - arcRadius, cy - arcRadius)
     val arcSize = Size(arcRadius * 2, arcRadius * 2)
     drawArc(
-        Color.Black.copy(alpha = 0.28f), startAngle = 0f, sweepAngle = 180f, useCenter = false,
+        track.copy(alpha = if (dark) 0.5f else 0.28f), startAngle = 0f, sweepAngle = 180f, useCenter = false,
         topLeft = arcTopLeft, size = arcSize, style = Stroke(width = 2f, cap = StrokeCap.Round)
     )
     drawArc(
-        Color.Black.copy(alpha = 0.85f), startAngle = 150f, sweepAngle = 30f, useCenter = false,
+        ink.copy(alpha = 0.85f), startAngle = 150f, sweepAngle = 30f, useCenter = false,
         topLeft = arcTopLeft, size = arcSize, style = Stroke(width = 2f, cap = StrokeCap.Round)
     )
     val knobAngle = 150.0 * PI / 180.0
@@ -227,33 +236,33 @@ private fun DrawScope.drawStackedDiscMock() {
         64f + arcRadius * cos(knobAngle).toFloat(),
         cy + arcRadius * sin(knobAngle).toFloat()
     )
-    dot(knob.x, knob.y, 4.2f, Color.Black.copy(alpha = 0.85f))
-    dot(knob.x, knob.y, 2f, Color.White)
+    dot(knob.x, knob.y, 4.2f, ink.copy(alpha = 0.85f))
+    dot(knob.x, knob.y, 2f, bg)
 
     // Header: kembali dan menu
-    pill(12f, 18f, 7f, 1.8f, Color.Black.copy(alpha = 0.7f))
-    dot(114f, 14f, 1.3f, Color.Black.copy(alpha = 0.7f))
-    dot(114f, 18f, 1.3f, Color.Black.copy(alpha = 0.7f))
-    dot(114f, 22f, 1.3f, Color.Black.copy(alpha = 0.7f))
+    pill(12f, 18f, 7f, 1.8f, ink.copy(alpha = 0.7f))
+    dot(114f, 14f, 1.3f, ink.copy(alpha = 0.7f))
+    dot(114f, 18f, 1.3f, ink.copy(alpha = 0.7f))
+    dot(114f, 22f, 1.3f, ink.copy(alpha = 0.7f))
 
     // Satu baris lirik di tengah antara cakram dan kontrol, di atas waktu
-    pill(12f, 168f, 84f, 3.6f, Color.Black.copy(alpha = 0.7f))
+    pill(12f, 168f, 84f, 3.6f, ink.copy(alpha = 0.7f))
 
     // Waktu di tengah; antrean (tiga garis) di atas shuffle, suka di atas repeat
-    pill(46f, 184f, 36f, 3f, Color.Black.copy(alpha = 0.45f))
-    pill(10f, 181f, 8f, 1.4f, Color.Black.copy(alpha = 0.7f))
-    pill(10f, 184.5f, 8f, 1.4f, Color.Black.copy(alpha = 0.7f))
-    pill(10f, 188f, 8f, 1.4f, Color.Black.copy(alpha = 0.7f))
-    dot(114f, 185f, 3.4f, Color.Black.copy(alpha = 0.7f))
+    pill(46f, 184f, 36f, 3f, ink.copy(alpha = 0.45f))
+    pill(10f, 181f, 8f, 1.4f, ink.copy(alpha = 0.7f))
+    pill(10f, 184.5f, 8f, 1.4f, ink.copy(alpha = 0.7f))
+    pill(10f, 188f, 8f, 1.4f, ink.copy(alpha = 0.7f))
+    dot(114f, 185f, 3.4f, ink.copy(alpha = 0.7f))
 
     // Kontrol
     val y = 210f
-    dot(14f, y, 3.6f, Color.Black.copy(alpha = 0.6f))
-    dot(38f, y, 3.8f, Color.Black.copy(alpha = 0.7f))
-    dot(64f, y, 13f, Color(0xFF151517))
-    playTriangle(64f, y, 8f, Color.White)
-    dot(90f, y, 3.8f, Color.Black.copy(alpha = 0.7f))
-    dot(114f, y, 3.6f, Color.Black.copy(alpha = 0.6f))
+    dot(14f, y, 3.6f, ink.copy(alpha = 0.6f))
+    dot(38f, y, 3.8f, ink.copy(alpha = 0.7f))
+    dot(64f, y, 13f, ink.copy(alpha = if (dark) 1f else 0.92f))
+    playTriangle(64f, y, 8f, bg)
+    dot(90f, y, 3.8f, ink.copy(alpha = 0.7f))
+    dot(114f, y, 3.6f, ink.copy(alpha = 0.6f))
 }
 // ---------------------------------------------------------------------------------------------
 // Opsi 3: cover kotak berbingkai progres, gelombang suara, dan daftar "Berikutnya"

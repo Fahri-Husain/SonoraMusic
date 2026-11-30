@@ -40,8 +40,8 @@ import com.fahrii.musicapp.data.Playlist
 import com.fahrii.musicapp.data.Song
 import kotlinx.coroutines.launch
 
-private val SheetColor = Color(0xFF242424)
-private val SheetDisabled = Color.White.copy(alpha = 0.38f)
+private val SheetColor: Color get() = if (Sonora.isDark) Color(0xFF242424) else Color(0xFFFFFFFF)
+private val SheetDisabled: Color get() = Sonora.Ink.copy(alpha = 0.38f)
 
 /**
  * Kerangka bottom sheet menu. [content] menerima `dismissThen`: tutup sheet dengan animasi dulu,
@@ -67,7 +67,7 @@ private fun ActionSheet(
         onDismissRequest = onDismiss,
         sheetState = sheetState,
         containerColor = SheetColor,
-        contentColor = Color.White,
+        contentColor = Sonora.Ink,
         dragHandle = { BottomSheetDefaults.DragHandle() }
     ) {
         Column(
@@ -88,7 +88,7 @@ private fun SheetItem(
     text: String,
     onClick: () -> Unit,
     enabled: Boolean = true,
-    iconTint: Color = Color.White
+    iconTint: Color = Sonora.Ink
 ) {
     Row(
         modifier = Modifier
@@ -107,7 +107,7 @@ private fun SheetItem(
         Spacer(Modifier.width(22.dp))
         Text(
             text = text,
-            color = if (enabled) Color.White else SheetDisabled,
+            color = if (enabled) Sonora.Ink else SheetDisabled,
             fontSize = 15.sp,
             fontWeight = FontWeight.SemiBold
         )
@@ -202,7 +202,7 @@ fun SongOptionsSheet(
                         Text(
                             text = artistLabel(song),
                             fontSize = 13.sp,
-                            color = Color.White.copy(alpha = 0.7f),
+                            color = Sonora.Ink.copy(alpha = 0.7f),
                             maxLines = 1,
                             overflow = TextOverflow.Ellipsis
                         )
@@ -210,7 +210,7 @@ fun SongOptionsSheet(
                 }
                 HorizontalDivider(
                     modifier = Modifier.padding(horizontal = 20.dp, vertical = 8.dp),
-                    color = Color.White.copy(alpha = 0.18f)
+                    color = Sonora.Ink.copy(alpha = 0.18f)
                 )
             }
         }
@@ -222,7 +222,7 @@ fun SongOptionsSheet(
             icon = if (liked) AppIcons.HeartFilled else AppIcons.Heart,
             text = "Suka",
             onClick = { dismissThen(onToggleLike) },
-            iconTint = if (liked) HeartColor else Color.White
+            iconTint = if (liked) HeartColor else Sonora.Ink
         )
         when (downloadStatus) {
             DownloadStatus.None ->

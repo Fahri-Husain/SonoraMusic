@@ -279,7 +279,7 @@ fun NowPlayingScreen(
     val shownPositionMs = if (isDragging) (dragValue * dragDurationMs).toLong() else progress.positionMs
     val remainingMs = if (shownDurationMs > 0) (shownDurationMs - shownPositionMs).coerceAtLeast(0L) else 0L
 
-    val inactive = Sonora.TextSecondary
+    val inactive = Sonora.DarkTextSecondary
 
     // Geser ke bawah = kembali (seperti tombol kembali). Layar ikut bergerak mengikuti jari:
     // dilepas setelah cukup jauh / cukup cepat -> meluncur ke bawah lalu kembali; kalau belum ->
@@ -470,9 +470,9 @@ fun NowPlayingScreen(
                     .background(
                         Brush.verticalGradient(
                             0f to Color.Transparent,
-                            0.5f to Sonora.Background.copy(alpha = 0.35f),
-                            0.85f to Sonora.Background,
-                            1f to Sonora.Background
+                            0.5f to Sonora.DarkBackground.copy(alpha = 0.35f),
+                            0.85f to Sonora.DarkBackground,
+                            1f to Sonora.DarkBackground
                         )
                     )
             )
@@ -712,7 +712,7 @@ fun NowPlayingScreen(
                                             .coverDragShrink { 1f - 0.35f * dragProgress() }
                                             .coverSharedElement(s.url)
                                             .clip(CoverMorphShape)
-                                            .background(Sonora.SurfaceHigh)
+                                            .background(Sonora.DarkSurfaceHigh)
                                             .border(1.dp, Color.White.copy(alpha = 0.12f), CoverMorphShape)
                                     )
                                     // Tombol kecil tepat di garis tepi cover (pusat tombol di keliling lingkaran),
@@ -1101,8 +1101,8 @@ private fun LyricsView(
         contentAlignment = Alignment.TopCenter
     ) {
         when {
-            lines == null -> Text("Memuat lirik…", fontSize = 14.sp, color = Sonora.TextSecondary)
-            lines.isEmpty() -> Text("Lirik tidak tersedia", fontSize = 14.sp, color = Sonora.TextSecondary)
+            lines == null -> Text("Memuat lirik…", fontSize = 14.sp, color = Sonora.DarkTextSecondary)
+            lines.isEmpty() -> Text("Lirik tidak tersedia", fontSize = 14.sp, color = Sonora.DarkTextSecondary)
             else -> {
                 val index = lines.indexOfLast { it.timeMs <= positionMs }
                 AnimatedContent(
@@ -1249,7 +1249,7 @@ private fun FullLyricsScreen(
     Box(
         modifier = modifier
             .fillMaxSize()
-            .background(Sonora.Background)
+            .background(Sonora.DarkBackground)
             .pointerInput(Unit) {} // cegah ketukan tembus ke layar di belakang
     ) {
         AsyncImage(
@@ -1269,7 +1269,7 @@ private fun FullLyricsScreen(
                 .background(
                     Brush.verticalGradient(
                         0f to Color.Transparent,
-                        1f to Sonora.Background
+                        1f to Sonora.DarkBackground
                     )
                 )
         )
@@ -1315,7 +1315,7 @@ private fun FullLyricsScreen(
                         Text(
                             text = "${selectedCount()}/${LyricsCard.MAX_LINES} baris",
                             fontSize = 13.sp,
-                            color = Sonora.TextSecondary,
+                            color = Sonora.DarkTextSecondary,
                             maxLines = 1
                         )
                     } else {
@@ -1330,7 +1330,7 @@ private fun FullLyricsScreen(
                         Text(
                             text = artist,
                             fontSize = 13.sp,
-                            color = Sonora.TextSecondary,
+                            color = Sonora.DarkTextSecondary,
                             maxLines = 1,
                             overflow = TextOverflow.Clip,
                             modifier = Modifier.basicMarquee(iterations = Int.MAX_VALUE)
@@ -1470,7 +1470,7 @@ private fun FullLyricsScreen(
             Box(
                 modifier = Modifier
                     .fillMaxSize()
-                    .background(Sonora.Background.copy(alpha = 0.97f))
+                    .background(Sonora.DarkBackground.copy(alpha = 0.97f))
                     .pointerInput(Unit) {}
             ) {
                 Column(
@@ -1783,7 +1783,7 @@ private fun SwipeCoverPeek(
                 alpha = if (shown()) 1f else 0f
             }
             .clip(CircleShape)
-            .background(Sonora.SurfaceHigh)
+            .background(Sonora.DarkSurfaceHigh)
             .border(1.dp, Color.White.copy(alpha = 0.12f), CircleShape)
     )
 }

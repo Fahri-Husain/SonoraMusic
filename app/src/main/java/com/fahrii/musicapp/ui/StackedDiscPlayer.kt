@@ -122,10 +122,22 @@ import kotlin.math.sin
  * [NowPlayingScreen], supaya perilakunya sama dengan gaya Default.
  */
 
-// Warna tema terang untuk gaya ini (sama dengan pratinjau di Pengaturan)
-private val DiscBgTop = Color(0xFFD5D5D8)
-private val DiscBgBottom = Color(0xFFEEEEEF)
-private val DiscInk = Color(0xFF151517)
+// Warna gaya ini mengikuti tema: gelap = latar sama dengan beranda, ikon putih, garis belakang cakram sage;
+// terang = tampilan awal (latar abu terang, ikon hampir hitam, garis belakang cakram abu). Sama dengan
+// pratinjau di Pengaturan. Getter (bukan nilai tetap) supaya ikut berganti saat tema diubah.
+private val DiscDark: Boolean get() = Sonora.isDark
+private val DiscBg: Brush
+    get() = if (DiscDark) Brush.verticalGradient(listOf(Sonora.DarkBackground, Sonora.DarkBackground))
+    else Brush.verticalGradient(listOf(Color(0xFFD5D5D8), Color(0xFFEEEEEF)))
+private val DiscInk: Color get() = if (DiscDark) Color.White else Color(0xFF151517) // ikon dan teks
+private val DiscOnInk: Color get() = if (DiscDark) Sonora.DarkBackground else Color.White // isi di atas elemen DiscInk
+private val DiscTrack: Color get() = if (DiscDark) Sonora.DarkAccent else Color(0xFF151517) // kolom dan jalur busur
+private val DiscColumnAlphaTop: Float get() = if (DiscDark) 0.18f else 0.16f
+private val DiscColumnAlphaBottom: Float get() = if (DiscDark) 0.32f else 0.30f
+private val DiscTrackAlpha: Float get() = if (DiscDark) 0.5f else 0.28f
+private val DiscGlow: Color get() = if (DiscDark) Sonora.DarkAccent else Color.White
+private val DiscGlowAlpha: Float get() = if (DiscDark) 0.28f else 0.9f
+private val DiscEdge: Color get() = if (DiscDark) Color.White.copy(alpha = 0.14f) else Color.Black.copy(alpha = 0.08f)
 private val DiscFallback = Color(0xFF2B2B2E)
 
 // Geometri tumpukan, dalam satuan jari-jari cakram utama (R)
@@ -474,7 +486,7 @@ internal fun StackedDiscBody(
     Box(
         modifier = modifier
             .fillMaxSize()
-            .background(Brush.verticalGradient(listOf(DiscBgTop, DiscBgBottom)))
+            .background(DiscBg)
     ) {
         Column(
             modifier = Modifier
@@ -618,10 +630,10 @@ internal fun StackedDiscBody(
                             val total = bottom - top
                             drawRect(
                                 brush = Brush.verticalGradient(
-                                    0f to DiscInk.copy(alpha = 0f),
-                                    ((topFadeEnd - top) / total) to DiscInk.copy(alpha = 0.16f),
-                                    ((bottomFadeStart - top) / total) to DiscInk.copy(alpha = 0.30f),
-                                    1f to DiscInk.copy(alpha = 0f),
+                                    0f to DiscTrack.copy(alpha = 0f),
+                                    ((topFadeEnd - top) / total) to DiscTrack.copy(alpha = DiscColumnAlphaTop),
+                                    ((bottomFadeStart - top) / total) to DiscTrack.copy(alpha = DiscColumnAlphaBottom),
+                                    1f to DiscTrack.copy(alpha = 0f),
                                     startY = top,
                                     endY = bottom
                                 ),
@@ -698,7 +710,7 @@ internal fun StackedDiscBody(
                         val p = sliderValue.coerceIn(0f, 1f)
                         val sweepTotal = ARC_END_DEG - ARC_START_DEG
                         drawArc(
-                            color = DiscInk.copy(alpha = 0.28f * fade),
+                            color = DiscTrack.copy(alpha = DiscTrackAlpha * fade),
                             startAngle = ARC_START_DEG,
                             sweepAngle = sweepTotal,
                             useCenter = false,
@@ -719,7 +731,7 @@ internal fun StackedDiscBody(
                         val rad = Math.toRadians(knobAngle.toDouble())
                         val knob = Offset(c.x + r * cos(rad).toFloat(), c.y + r * sin(rad).toFloat())
                         drawCircle(DiscInk.copy(alpha = 0.9f * fade), radius = 7.dp.toPx(), center = knob)
-                        drawCircle(Color.White.copy(alpha = fade), radius = 3.dp.toPx(), center = knob)
+                        drawCircle(DiscOnInk.copy(alpha = fade), radius = 3.dp.toPx(), center = knob)
                     }
 
                     // Cakram bertumpuk: yang paling belakang digambar lebih dulu
@@ -857,13 +869,13 @@ internal fun StackedDiscBody(
                         CircularProgressIndicator(
                             modifier = Modifier.size(28.dp),
                             strokeWidth = 3.dp,
-                            color = Color.White
+                            color = DiscOnInk
                         )
                     } else {
                         Icon(
                             imageVector = if (state.isPlaying) AppIcons.Pause else AppIcons.Play,
                             contentDescription = if (state.isPlaying) "Pause" else "Play",
-                            tint = Color.White,
+                            tint = DiscOnInk,
                             modifier = Modifier.size(28.dp)
                         )
                     }
@@ -930,7 +942,7 @@ private fun BoxScope.DiscLayer(
                 // cakram, sehingga glow di bawah ikut terpotong jadi kotak saat cakram digeser.
                 compositingStrategy = CompositingStrategy.ModulateAlpha
             }
-            // Bayangan putih (glow) di sekeliling cakram. Kekuatannya mengikuti kedekatan cakram dengan
+            // Bayangan sage lembut (glow) di sekeliling cakram. Kekuatannya mengikuti kedekatan cakram dengan
             // posisi utama (sama seperti teks di dalam cakram), jadi tidak muncul tiba-tiba saat berganti lagu.
             .drawBehind {
                 val strength = (1f - abs(position())).coerceIn(0f, 1f)
@@ -938,8 +950,8 @@ private fun BoxScope.DiscLayer(
                     val r = size.minDimension / 2f
                     drawCircle(
                         brush = Brush.radialGradient(
-                            0.8f to Color.White.copy(alpha = 0.9f * strength),
-                            1f to Color.White.copy(alpha = 0f),
+                            0.8f to DiscGlow.copy(alpha = DiscGlowAlpha * strength),
+                            1f to DiscGlow.copy(alpha = 0f),
                             center = center,
                             radius = r * 1.15f
                         ),
@@ -958,7 +970,7 @@ private fun BoxScope.DiscLayer(
                 .then(sharedModifier)
                 .clip(if (isFront) CoverMorphShape else CircleShape)
                 .background(DiscFallback)
-                .border(1.dp, Color.Black.copy(alpha = 0.08f), CircleShape)
+                .border(1.dp, DiscEdge, CircleShape)
         )
         // Judul dan artis di dalam cakram; memudar saat cakram menjauh dari posisi utama
         if (slot in -1..1) {

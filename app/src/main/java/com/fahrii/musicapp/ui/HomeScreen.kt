@@ -378,7 +378,7 @@ fun HomeHeader(
                 fontSize = 20.sp,
                 fontWeight = FontWeight.SemiBold
             )
-            Text(greetingForHour(hour), fontSize = 13.sp, color = Color(0xFFD0D0D5))
+            Text(greetingForHour(hour), fontSize = 13.sp, color = Sonora.TextSecondary)
         }
         IconButton(onClick = onHistoryClick) {
             Icon(AppIcons.History, contentDescription = "Riwayat", modifier = Modifier.size(24.dp))
@@ -414,7 +414,7 @@ private fun SectionTitle(title: String, onSeeAll: (() -> Unit)? = null) {
                 Icon(
                     painter = painterResource(R.drawable.ic_right_arrow),
                     contentDescription = "Lihat semua",
-                    tint = Color.White,
+                    tint = Sonora.Ink,
                     modifier = Modifier.size(16.dp)
                 )
             }
@@ -829,7 +829,7 @@ private fun TrendingList(
                     Icon(
                         imageVector = if (isCurrent && isPlaying) AppIcons.Pause else AppIcons.Play,
                         contentDescription = if (isCurrent && isPlaying) "Jeda" else "Putar",
-                        tint = Color.White,
+                        tint = Sonora.Ink,
                         modifier = Modifier.padding(12.dp).size(20.dp)
                     )
                 }
