@@ -43,7 +43,12 @@ fun rememberGlassBackdrop(): GlassBackdrop {
 fun Modifier.glassSource(backdrop: GlassBackdrop): Modifier = layerBackdrop(backdrop)
 
 /** Kaca cair: saturasi warna naik, blur ringan, dan lensa yang membiaskan pinggirnya. */
-fun Modifier.glass(backdrop: GlassBackdrop, shape: Shape): Modifier = this
+fun Modifier.glass(
+    backdrop: GlassBackdrop,
+    shape: Shape,
+    /** Paksa kaca gelap (untuk halaman yang latarnya selalu gelap, apa pun tema aplikasi). */
+    dark: Boolean = Sonora.isDark
+): Modifier = this
     .drawBackdrop(
         backdrop = backdrop,
         shape = { shape },
@@ -53,7 +58,7 @@ fun Modifier.glass(backdrop: GlassBackdrop, shape: Shape): Modifier = this
             lens(16f.dp.toPx(), 32f.dp.toPx())
         },
         onDrawSurface = {
-            drawRect(if (Sonora.isDark) Color.Black.copy(alpha = 0.22f) else Color.White.copy(alpha = 0.45f))
+            drawRect(if (dark) Color.Black.copy(alpha = 0.22f) else Color.White.copy(alpha = 0.45f))
         }
     )
     .clip(shape)
@@ -77,7 +82,11 @@ fun Modifier.glass(backdrop: GlassBackdrop, shape: Shape): Modifier = this
  * Blur untuk bar atas: tanpa border dan lensa. Pekat sampai [fadeHeight] terakhir, lalu memudar
  * halus ke bawah, jadi tidak ada garis tepi keras di bawah bar.
  */
-fun Modifier.glassFadeBar(backdrop: GlassBackdrop, fadeHeight: Dp = 20.dp): Modifier = this
+fun Modifier.glassFadeBar(
+    backdrop: GlassBackdrop,
+    fadeHeight: Dp = 20.dp,
+    dark: Boolean = Sonora.isDark
+): Modifier = this
     .graphicsLayer { compositingStrategy = CompositingStrategy.Offscreen }
     .drawWithContent {
         drawContent()
@@ -98,6 +107,6 @@ fun Modifier.glassFadeBar(backdrop: GlassBackdrop, fadeHeight: Dp = 20.dp): Modi
             blur(14f.dp.toPx())
         },
         onDrawSurface = {
-            drawRect(if (Sonora.isDark) Color.Black.copy(alpha = 0.30f) else Color.White.copy(alpha = 0.55f))
+            drawRect(if (dark) Color.Black.copy(alpha = 0.30f) else Color.White.copy(alpha = 0.55f))
         }
     )

@@ -316,20 +316,19 @@ private fun AppRootContent(
                             val replayStats by libraryViewModel.replayStats.collectAsState()
                             val artistImages by libraryViewModel.artistImages.collectAsState()
                             val songAlbums by libraryViewModel.songAlbums.collectAsState()
-                            AlwaysDark {
-                                ReplayScreen(
-                                    stats = replayStats,
-                                    artistImages = artistImages,
-                                    onRequestArtistImage = libraryViewModel::requestArtistImage,
-                                    songAlbums = songAlbums,
-                                    onRequestSongAlbum = libraryViewModel::requestSongAlbum,
-                                    onOpenArtist = { name -> navController.navigate("artist/${Uri.encode(name)}") },
-                                    onBack = { navController.popBackStack() },
-                                    onPlay = { songs, index -> playerViewModel.playQueue(songs, index, "Replay") },
-                                    currentSongUrl = playerState.currentSong?.url,
-                                    isPlaying = playerState.isPlaying
-                                )
-                            }
+                            // Ikut tema terang/gelap seperti halaman lain (tidak lagi dipaksa gelap)
+                            ReplayScreen(
+                                stats = replayStats,
+                                artistImages = artistImages,
+                                onRequestArtistImage = libraryViewModel::requestArtistImage,
+                                songAlbums = songAlbums,
+                                onRequestSongAlbum = libraryViewModel::requestSongAlbum,
+                                onOpenArtist = { name -> navController.navigate("artist/${Uri.encode(name)}") },
+                                onBack = { navController.popBackStack() },
+                                onPlay = { songs, index -> playerViewModel.playQueue(songs, index, "Replay") },
+                                currentSongUrl = playerState.currentSong?.url,
+                                isPlaying = playerState.isPlaying
+                            )
                         }
 
                         composable(

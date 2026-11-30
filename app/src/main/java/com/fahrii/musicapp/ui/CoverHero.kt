@@ -126,7 +126,10 @@ fun HeroActions(
     modifier: Modifier = Modifier,
     playLabel: String = "Putar",
     /** Kalau diisi, bulatan Unduh ikut ditampilkan di kanan pil Putar. */
-    onDownload: (() -> Unit)? = null
+    onDownload: (() -> Unit)? = null,
+    /** Warna ikon/pil utama dan isinya; ganti untuk halaman yang latarnya selalu gelap. */
+    ink: Color = Sonora.Ink,
+    onInk: Color = Sonora.OnInk
 ) {
     Row(
         modifier = modifier
@@ -140,11 +143,11 @@ fun HeroActions(
             modifier = Modifier
                 .size(54.dp)
                 .clip(CircleShape)
-                .background(Sonora.Ink.copy(alpha = 0.12f))
+                .background(ink.copy(alpha = 0.12f))
                 .clickable(enabled = enabled, onClick = onShuffle),
             contentAlignment = Alignment.Center
         ) {
-            Icon(AppIcons.Shuffle, contentDescription = "Acak", tint = Sonora.Ink, modifier = Modifier.size(22.dp))
+            Icon(AppIcons.Shuffle, contentDescription = "Acak", tint = ink, modifier = Modifier.size(22.dp))
         }
         Spacer(Modifier.width(14.dp))
         Row(
@@ -153,14 +156,14 @@ fun HeroActions(
                 .width(200.dp)
                 .height(54.dp)
                 .clip(CircleShape)
-                .background(Sonora.Ink)
+                .background(ink)
                 .clickable(enabled = enabled, onClick = onPlay),
             horizontalArrangement = Arrangement.Center,
             verticalAlignment = Alignment.CenterVertically
         ) {
-            Icon(AppIcons.Play, contentDescription = null, tint = Sonora.OnInk, modifier = Modifier.size(20.dp))
+            Icon(AppIcons.Play, contentDescription = null, tint = onInk, modifier = Modifier.size(20.dp))
             Spacer(Modifier.width(8.dp))
-            Text(playLabel, color = Sonora.OnInk, fontSize = 16.sp, fontWeight = FontWeight.SemiBold)
+            Text(playLabel, color = onInk, fontSize = 16.sp, fontWeight = FontWeight.SemiBold)
         }
         if (onDownload != null) {
             Spacer(Modifier.width(14.dp))
@@ -168,11 +171,11 @@ fun HeroActions(
                 modifier = Modifier
                     .size(54.dp)
                     .clip(CircleShape)
-                    .background(Sonora.Ink.copy(alpha = 0.12f))
+                    .background(ink.copy(alpha = 0.12f))
                     .clickable(onClick = onDownload),
                 contentAlignment = Alignment.Center
             ) {
-                Icon(AppIcons.Download, contentDescription = "Unduh", tint = Sonora.Ink, modifier = Modifier.size(22.dp))
+                Icon(AppIcons.Download, contentDescription = "Unduh", tint = ink, modifier = Modifier.size(22.dp))
             }
         }
     }
@@ -192,7 +195,16 @@ fun BoxScope.HeroTopBars(
     backdrop: GlassBackdrop,
     onBack: () -> Unit,
     /** Ruang kosong di kanan bar atas untuk tombol yang ditaruh layar sendiri (supaya judul tidak tertimpa). */
-    trailingInset: Dp = 0.dp
+    trailingInset: Dp = 0.dp,
+    /** Warna panah kembali dan judul bar; ganti untuk halaman yang latarnya selalu gelap. */
+    contentColor: Color = Sonora.Ink,
+    glassDark: Boolean = Sonora.isDark,
+    /**
+     * Isi tambahan di bar atas (misalnya tombol aksi di kanan), digambar di atas bar kaca.
+     * [barAlpha] = seberapa terlihat bar (0..1), [enabled] = bar sudah menutupi judul header sehingga
+     * tombolnya boleh disentuh.
+     */
+    trailing: @Composable BoxScope.(barAlpha: Float, enabled: Boolean) -> Unit = { _, _ -> }
 ) {
     val statusBarBottom = WindowInsets.statusBars.getTop(LocalDensity.current).toFloat()
     val titleBottomState = rememberUpdatedState(titleBottom)
@@ -215,7 +227,7 @@ fun BoxScope.HeroTopBars(
             modifier = Modifier
                 .matchParentSize()
                 .graphicsLayer { alpha = barAlpha }
-                .glassFadeBar(backdrop)
+                .glassFadeBar(backdrop, dark = glassDark)
         )
         Row(
             modifier = Modifier
@@ -234,13 +246,14 @@ fun BoxScope.HeroTopBars(
                 Icon(
                     imageVector = AppIcons.BackArrow,
                     contentDescription = "Kembali",
-                    tint = Sonora.Ink,
+                    tint = contentColor,
                     modifier = Modifier.size(20.dp).alpha(barAlpha)
                 )
             }
             Spacer(Modifier.width(12.dp))
             Text(
                 text = title,
+                color = contentColor,
                 fontFamily = outfitFamily(),
                 fontSize = 18.sp,
                 fontWeight = FontWeight.SemiBold,
@@ -252,6 +265,7 @@ fun BoxScope.HeroTopBars(
                     .basicMarquee(iterations = Int.MAX_VALUE)
             )
         }
+        trailing(barAlpha, titleCovered)
     }
 
     // Tombol kembali di header: bulatan kaca yang bergeser naik bersama isi (tidak menempel di layar)
@@ -274,11 +288,11 @@ fun BoxScope.HeroTopBars(
             .clickable(onClick = onBack),
         contentAlignment = Alignment.Center
     ) {
-        Box(modifier = Modifier.matchParentSize().glass(backdrop, CircleShape))
+        Box(modifier = Modifier.matchParentSize().glass(backdrop, CircleShape, dark = glassDark))
         Icon(
             imageVector = AppIcons.BackArrow,
             contentDescription = "Kembali",
-            tint = Sonora.Ink,
+            tint = contentColor,
             modifier = Modifier.size(20.dp)
         )
     }

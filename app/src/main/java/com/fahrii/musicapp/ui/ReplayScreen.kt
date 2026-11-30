@@ -112,7 +112,8 @@ private enum class ReplayList(val title: String) {
     Albums("Your Top Albums")
 }
 
-private val Muted = Color.White.copy(alpha = 0.45f)
+// Mengikuti tema (putih di gelap, hampir hitam di terang)
+private val Muted: Color get() = Sonora.Ink.copy(alpha = 0.45f)
 
 private data class TopAlbum(
     val key: String,
@@ -196,9 +197,9 @@ fun ReplayScreen(
     val backdrop = rememberGlassBackdrop()
     var titleBottom by remember { mutableFloatStateOf(Float.MAX_VALUE) }
     val statusBarBottom = WindowInsets.statusBars.getTop(LocalDensity.current).toFloat()
-    // Item 0 hanya ruang untuk tombol kembali dan item 1 berisi judul, jadi "sudah lewat" = index > 1
+    // Item 0 adalah baris judul (sejajar tombol kembali, seperti halaman Setting), jadi "sudah lewat" = index > 0
     val titleCovered by remember {
-        derivedStateOf { listState.firstVisibleItemIndex > 1 || titleBottom <= statusBarBottom }
+        derivedStateOf { listState.firstVisibleItemIndex > 0 || titleBottom <= statusBarBottom }
     }
     val barAlpha by animateFloatAsState(
         targetValue = if (titleCovered) 1f else 0f,
@@ -299,8 +300,8 @@ fun ReplayScreen(
                     .background(
                         Brush.verticalGradient(
                             listOf(
-                                Color(0xFFFF9F0A).copy(alpha = 0.50f),
-                                Color(0xFFE5173F).copy(alpha = 0.30f),
+                                Color(0xFFFF9F0A).copy(alpha = if (Sonora.isDark) 0.50f else 0.38f),
+                                Color(0xFFE5173F).copy(alpha = if (Sonora.isDark) 0.30f else 0.22f),
                                 Color.Transparent
                             )
                         )
@@ -310,27 +311,30 @@ fun ReplayScreen(
             LazyColumn(
                 state = listState,
                 modifier = Modifier.fillMaxSize(),
+                // Baris judul mulai di level yang sama dengan tombol kembali (status bar + 8dp), seperti Setting
                 contentPadding = PaddingValues(
-                    top = WindowInsets.statusBars.asPaddingValues().calculateTopPadding(),
+                    top = WindowInsets.statusBars.asPaddingValues().calculateTopPadding() + 8.dp,
                     bottom = 24.dp + LocalBottomInset.current
                 )
             ) {
-                // Ruang untuk tombol kembali (tombolnya sendiri melayang di atas, lihat di bawah)
-                item { Spacer(Modifier.height(48.dp)) }
-
                 item {
+                    // Tinggi 40dp = tinggi tombol kembali (melayang di kiri, lihat di bawah); judul dan
+                    // pil tahun sejajar dengannya. Jarak kiri 64dp supaya judul tidak tertimpa tombolnya.
                     Row(
-                        modifier = Modifier.fillMaxWidth().padding(start = 20.dp, end = 16.dp, top = 16.dp),
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .height(40.dp)
+                            .padding(start = 64.dp, end = 16.dp)
+                            .onGloballyPositioned { titleBottom = it.boundsInRoot().bottom },
                         verticalAlignment = Alignment.CenterVertically
                     ) {
                         Text(
                             text = "Replay",
                             fontFamily = outfitFamily(),
-                            fontSize = 34.sp,
-                            fontWeight = FontWeight.Bold,
-                            modifier = Modifier
-                                .weight(1f)
-                                .onGloballyPositioned { titleBottom = it.boundsInRoot().bottom }
+                            fontSize = 22.sp,
+                            fontWeight = FontWeight.SemiBold,
+                            letterSpacing = (-0.5).sp,
+                            modifier = Modifier.weight(1f)
                         )
                         YearPill(
                             year = year,
@@ -349,7 +353,7 @@ fun ReplayScreen(
                         state = rememberLazyListState(
                             initialFirstVisibleItemIndex = (shownMonth - 3).coerceAtLeast(0)
                         ),
-                        modifier = Modifier.padding(top = 16.dp),
+                        modifier = Modifier.padding(top = 24.dp),
                         contentPadding = PaddingValues(horizontal = 20.dp),
                         horizontalArrangement = Arrangement.spacedBy(26.dp)
                     ) {
@@ -359,7 +363,7 @@ fun ReplayScreen(
                                 text = MonthShort[index],
                                 fontSize = 18.sp,
                                 fontWeight = FontWeight.SemiBold,
-                                color = if (m == shownMonth) Color.White else Muted,
+                                color = if (m == shownMonth) Sonora.Ink else Muted,
                                 modifier = Modifier.clickable { month = m }
                             )
                         }
@@ -372,7 +376,7 @@ fun ReplayScreen(
                         Text(
                             text = buildAnnotatedString {
                                 withStyle(SpanStyle(color = Muted)) { append("You listened for ") }
-                                withStyle(SpanStyle(color = Color.White, fontWeight = FontWeight.Bold)) {
+                                withStyle(SpanStyle(color = Sonora.Ink, fontWeight = FontWeight.Bold)) {
                                     append(minutesLabel(totalMs))
                                 }
                                 withStyle(SpanStyle(color = Muted)) { append(" in $monthName.") }
@@ -445,7 +449,7 @@ fun ReplayScreen(
                                                     .fillMaxWidth()
                                                     .padding(start = 88.dp)
                                                     .height(1.dp)
-                                                    .background(Sonora.DarkBorder.copy(alpha = 0.6f))
+                                                    .background(Sonora.Border.copy(alpha = 0.6f))
                                             )
                                         }
                                     }
@@ -507,7 +511,7 @@ fun ReplayScreen(
                     Icon(
                         imageVector = AppIcons.BackArrow,
                         contentDescription = "Kembali",
-                        tint = Color.White,
+                        tint = Sonora.Ink,
                         modifier = Modifier.size(20.dp).alpha(barAlpha)
                     )
                 }
@@ -552,7 +556,7 @@ fun ReplayScreen(
             Icon(
                 imageVector = AppIcons.BackArrow,
                 contentDescription = "Kembali",
-                tint = Color.White,
+                tint = Sonora.Ink,
                 modifier = Modifier.size(20.dp)
             )
         }
@@ -585,7 +589,7 @@ private fun SectionHeading(text: String, topPadding: Dp = 0.dp, onSeeAll: (() ->
                 Icon(
                     painter = painterResource(R.drawable.ic_right_arrow),
                     contentDescription = "Lihat semua",
-                    tint = Color.White,
+                    tint = Sonora.Ink,
                     modifier = Modifier.size(16.dp)
                 )
             }
@@ -641,7 +645,7 @@ private fun ReplayFullList(
                 modifier = Modifier
                     .size(40.dp)
                     .clip(CircleShape)
-                    .background(Color.White.copy(alpha = 0.12f))
+                    .background(Sonora.Ink.copy(alpha = 0.12f))
                     .clickable(onClick = onBack),
                 contentAlignment = Alignment.Center
             ) {
@@ -729,7 +733,7 @@ private fun FullArtistRow(
             modifier = Modifier
                 .size(56.dp)
                 .clip(CircleShape)
-                .background(Sonora.DarkSurfaceHigh),
+                .background(Sonora.SurfaceHigh),
             contentAlignment = Alignment.Center
         ) {
             if (imageUrl != null) {
@@ -744,7 +748,7 @@ private fun FullArtistRow(
                     text = artist.name.trim().take(1).uppercase(),
                     fontSize = 22.sp,
                     fontWeight = FontWeight.Bold,
-                    color = Color.White.copy(alpha = 0.35f)
+                    color = Sonora.Ink.copy(alpha = 0.35f)
                 )
             }
         }
@@ -782,7 +786,7 @@ private fun FullAlbumRow(rank: Int, album: TopAlbum, onClick: () -> Unit) {
             modifier = Modifier
                 .size(56.dp)
                 .clip(RoundedCornerShape(8.dp))
-                .background(Sonora.DarkSurfaceHigh)
+                .background(Sonora.SurfaceHigh)
         ) {
             if (album.coverUrl != null) {
                 AsyncImage(
@@ -822,7 +826,7 @@ private fun YearPill(year: Int, years: List<Int>, onSelect: (Int) -> Unit) {
         Row(
             modifier = Modifier
                 .clip(RoundedCornerShape(50))
-                .background(Color.White.copy(alpha = 0.12f))
+                .background(Sonora.Ink.copy(alpha = 0.12f))
                 .clickable { open = true }
                 .padding(horizontal = 16.dp, vertical = 8.dp),
             verticalAlignment = Alignment.CenterVertically
@@ -853,8 +857,8 @@ private fun ArtistCard(rank: Int, artist: MonthArtist, imageUrl: String?, onClic
             .width(150.dp)
             .height(200.dp)
             .clip(shape)
-            .background(Sonora.DarkSurfaceHigh)
-            .border(1.dp, Sonora.DarkBorder, shape)
+            .background(Sonora.SurfaceHigh)
+            .border(1.dp, Sonora.Border, shape)
             .clickable(onClick = onClick)
     ) {
         if (imageUrl != null) {
@@ -925,8 +929,8 @@ private fun AlbumCard(rank: Int, album: TopAlbum, onClick: () -> Unit) {
             modifier = Modifier
                 .size(150.dp)
                 .clip(shape)
-                .background(Sonora.DarkSurfaceHigh)
-                .border(1.dp, Sonora.DarkBorder, shape)
+                .background(Sonora.SurfaceHigh)
+                .border(1.dp, Sonora.Border, shape)
         ) {
             if (album.coverUrl != null) {
                 AsyncImage(
@@ -945,7 +949,7 @@ private fun AlbumCard(rank: Int, album: TopAlbum, onClick: () -> Unit) {
                 text = "$rank",
                 fontSize = 15.sp,
                 fontWeight = FontWeight.SemiBold,
-                color = Color.White.copy(alpha = 0.6f),
+                color = Sonora.Ink.copy(alpha = 0.6f),
                 modifier = Modifier.width(22.dp)
             )
             Column(modifier = Modifier.weight(1f)) {
@@ -1118,7 +1122,7 @@ private fun AlbumDetailScreen(
                             text = album.artist,
                             fontSize = 16.sp,
                             fontWeight = FontWeight.SemiBold,
-                            color = Color.White,
+                            color = Sonora.Ink,
                             maxLines = 1,
                             overflow = TextOverflow.Ellipsis,
                             modifier = Modifier
@@ -1133,7 +1137,7 @@ private fun AlbumDetailScreen(
                             if (full != null && totalSec > 0) append(" · ${totalSec / 60} mnt")
                         }
                         if (tracks.isNotEmpty()) {
-                            Text(text = info, fontSize = 14.sp, color = Sonora.DarkTextSecondary, modifier = Modifier.padding(top = 2.dp))
+                            Text(text = info, fontSize = 14.sp, color = Sonora.TextSecondary, modifier = Modifier.padding(top = 2.dp))
                         }
                         Text(
                             text = "Kamu mendengarkan ${minutesLabel(album.listenedMs)} · $monthLabel",

@@ -284,8 +284,9 @@ private fun SearchCircle(
             on = R.drawable.ic_search,
             off = R.drawable.ic_search,
             selected = searchSelected,
-            selectedTint = Sonora.Ink,
-            unselectedTint = Sonora.Ink
+            // Dipakai langsung tanpa animasi warna: ikon ini satu warna, dan animasinya bikin kedip
+            // sendiri saat tema berganti sementara bagian bar lain langsung berubah
+            tint = Sonora.Ink
         )
     }
 }

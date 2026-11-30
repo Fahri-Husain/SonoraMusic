@@ -37,9 +37,11 @@ import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
+import androidx.compose.material3.LocalContentColor
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableFloatStateOf
@@ -56,6 +58,7 @@ import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.SolidColor
+import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.lerp
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.layout.boundsInRoot
@@ -76,6 +79,11 @@ import java.io.File
 import java.text.SimpleDateFormat
 import java.util.Date
 import java.util.Locale
+
+// Halaman playlist selalu bernuansa gelap (latar diambil dari warna cover yang digelapkan), jadi teks
+// dan ikonnya tetap putih di tema terang supaya terbaca. Dialog dan sheet tetap mengikuti tema.
+private val PlaylistInk = Color.White
+private val PlaylistInkSecondary = Sonora.DarkTextSecondary
 
 private enum class SortMode(val label: String) {
     CUSTOM("Custom order"),
@@ -170,15 +178,15 @@ fun PlaylistScreen(
     // Latar halaman: gradasi dari warna dominan cover (gelap), bukan hitam polos. Nilai animasinya
     // sengaja dibaca di dalam draw/item saja supaya seluruh layar tidak ikut recompose tiap frame.
     // Cover yang belum terbaca atau abu-abu tidak menghasilkan gradasi hitam: pakai warna tema saat ini
-    val palette = LocalSonoraPalette.current
+    // Tanpa warna dominan, jatuh ke warna gelap tetap (bukan warna tema) supaya teks putih tetap terbaca
     val dominant = rememberDominantColor(coverUrls)?.takeUnless { it.isGrayish() }
     val tintTop = animateColorAsState(
-        targetValue = dominant?.asBackdrop(0.26f) ?: palette.surfaceHigh,
+        targetValue = dominant?.asBackdrop(0.26f) ?: Sonora.DarkSurfaceHigh,
         animationSpec = tween(600),
         label = "playlistTintTop"
     )
     val tintBottom = animateColorAsState(
-        targetValue = dominant?.asBackdrop(0.12f) ?: palette.background,
+        targetValue = dominant?.asBackdrop(0.12f) ?: Sonora.DarkBackground,
         animationSpec = tween(600),
         label = "playlistTintBottom"
     )
@@ -196,249 +204,300 @@ fun PlaylistScreen(
         if (searching) runCatching { searchFocus.requestFocus() }
     }
 
-    Box(modifier = modifier.fillMaxSize()) {
-        LazyColumn(
-            state = listState,
-            modifier = Modifier
-                .fillMaxSize()
-                .glassSource(backdrop)
-                // Digambar di dalam sumber blur, jadi kaca bar atas/bawah ikut berwarna sama
-                .drawBehind {
-                    drawRect(Brush.verticalGradient(listOf(tintTop.value, tintBottom.value)))
-                },
-            contentPadding = PaddingValues(bottom = 24.dp + LocalBottomInset.current)
-        ) {
-            item(key = "hero") {
-                Column(modifier = Modifier.fillMaxWidth()) {
-                    CoverCollageHeader(
-                        urls = coverUrls,
-                        // Tepi bawah cover kira-kira di tengah layar, jadi pudar ke warna latar di titik itu
-                        fadeColor = lerp(tintTop.value, tintBottom.value, 0.5f)
-                    ) {
-                        Text(
-                            text = playlist.name,
-                            fontFamily = outfitFamily(),
-                            fontSize = 28.sp,
-                            fontWeight = FontWeight.Bold,
-                            textAlign = TextAlign.Center,
-                            modifier = Modifier.onGloballyPositioned { titleBottom = it.boundsInRoot().bottom }
-                        )
-                        Spacer(Modifier.height(4.dp))
-                        Text(
-                            text = "Playlist Kamu",
-                            fontSize = 15.sp,
-                            fontWeight = FontWeight.SemiBold,
-                            color = Sonora.Ink,
-                            textAlign = TextAlign.Center
-                        )
-                        if (playlist.createdAt > 0L) {
-                            Spacer(Modifier.height(2.dp))
+    CompositionLocalProvider(LocalContentColor provides PlaylistInk) {
+        Box(modifier = modifier.fillMaxSize()) {
+            LazyColumn(
+                state = listState,
+                modifier = Modifier
+                    .fillMaxSize()
+                    .glassSource(backdrop)
+                    // Digambar di dalam sumber blur, jadi kaca bar atas/bawah ikut berwarna sama
+                    .drawBehind {
+                        drawRect(Brush.verticalGradient(listOf(tintTop.value, tintBottom.value)))
+                    },
+                contentPadding = PaddingValues(bottom = 24.dp + LocalBottomInset.current)
+            ) {
+                item(key = "hero") {
+                    Column(modifier = Modifier.fillMaxWidth()) {
+                        CoverCollageHeader(
+                            urls = coverUrls,
+                            // Tepi bawah cover kira-kira di tengah layar, jadi pudar ke warna latar di titik itu
+                            fadeColor = lerp(tintTop.value, tintBottom.value, 0.5f)
+                        ) {
                             Text(
-                                text = "Dibuat pada ${formatCreated(playlist.createdAt)}",
+                                text = playlist.name,
+                                fontFamily = outfitFamily(),
+                                fontSize = 28.sp,
+                                fontWeight = FontWeight.Bold,
+                                textAlign = TextAlign.Center,
+                                modifier = Modifier.onGloballyPositioned { titleBottom = it.boundsInRoot().bottom }
+                            )
+                            Spacer(Modifier.height(4.dp))
+                            Text(
+                                text = "Playlist Kamu",
                                 fontSize = 15.sp,
-                                color = Sonora.TextSecondary,
+                                fontWeight = FontWeight.SemiBold,
+                                color = PlaylistInk,
                                 textAlign = TextAlign.Center
+                            )
+                            if (playlist.createdAt > 0L) {
+                                Spacer(Modifier.height(2.dp))
+                                Text(
+                                    text = "Dibuat pada ${formatCreated(playlist.createdAt)}",
+                                    fontSize = 15.sp,
+                                    color = PlaylistInkSecondary,
+                                    textAlign = TextAlign.Center
+                                )
+                            }
+                        }
+                        HeroActions(
+                            enabled = shown.isNotEmpty(),
+                            onPlay = { onPlay(shown, 0) },
+                            onShuffle = { onPlay(shown.shuffled(), 0) },
+                            playLabel = "Play",
+                            onDownload = { onDownloadAll(shown) },
+                            ink = PlaylistInk,
+                            onInk = Color.Black
+                        )
+                    }
+                }
+
+                item(key = "info") {
+                    Column(modifier = Modifier.fillMaxWidth().padding(horizontal = 20.dp)) {
+                        Text(
+                            text = "${songs.size} trek",
+                            fontSize = 14.sp,
+                            fontWeight = FontWeight.Medium,
+                            modifier = Modifier.padding(top = 4.dp, bottom = 12.dp)
+                        )
+                        Row(verticalAlignment = Alignment.CenterVertically) {
+                            Box {
+                                Row(
+                                    modifier = Modifier
+                                        .clip(CircleShape)
+                                        .background(PlaylistInk.copy(alpha = 0.12f))
+                                        .clickable { sortMenuOpen = true }
+                                        .padding(horizontal = 18.dp, vertical = 12.dp),
+                                    verticalAlignment = Alignment.CenterVertically
+                                ) {
+                                    Icon(AppIcons.Sort, contentDescription = null, modifier = Modifier.size(20.dp))
+                                    Spacer(Modifier.width(12.dp))
+                                    Text(
+                                        text = "Sort by: ${sortMode.label}",
+                                        fontSize = 13.sp,
+                                        fontWeight = FontWeight.Medium
+                                    )
+                                }
+                                DropdownMenu(expanded = sortMenuOpen, onDismissRequest = { sortMenuOpen = false }) {
+                                    SortMode.entries.forEach { mode ->
+                                        DropdownMenuItem(
+                                            text = { Text(mode.label) },
+                                            onClick = {
+                                                sortMode = mode
+                                                sortMenuOpen = false
+                                            }
+                                        )
+                                    }
+                                }
+                            }
+                            Spacer(Modifier.weight(1f))
+                            Text(
+                                text = if (reorderMode) "Done" else "Change order",
+                                fontSize = 13.sp,
+                                fontWeight = FontWeight.Medium,
+                                modifier = Modifier
+                                    .alpha(if (songs.size > 1) 1f else 0.4f)
+                                    .clip(RoundedCornerShape(8.dp))
+                                    .clickable(enabled = songs.size > 1) {
+                                        if (reorderMode) {
+                                            reorderMode = false
+                                        } else {
+                                            // Geser urutan hanya berlaku di urutan kustom tanpa pencarian
+                                            sortMode = SortMode.CUSTOM
+                                            query = ""
+                                            searching = false
+                                            reorderMode = true
+                                        }
+                                    }
+                                    .padding(horizontal = 8.dp, vertical = 8.dp)
+                            )
+                        }
+                        Spacer(Modifier.height(8.dp))
+                    }
+                }
+
+                if (shown.isEmpty()) {
+                    item(key = "empty") {
+                        Box(
+                            modifier = Modifier.fillMaxWidth().padding(top = 32.dp),
+                            contentAlignment = Alignment.Center
+                        ) {
+                            Text(
+                                text = if (songs.isEmpty()) "Belum ada lagu" else "Lagu tidak ditemukan",
+                                color = PlaylistInkSecondary
                             )
                         }
                     }
-                    HeroActions(
-                        enabled = shown.isNotEmpty(),
-                        onPlay = { onPlay(shown, 0) },
-                        onShuffle = { onPlay(shown.shuffled(), 0) },
-                        playLabel = "Play",
-                        onDownload = { onDownloadAll(shown) }
-                    )
-                }
-            }
-
-            item(key = "info") {
-                Column(modifier = Modifier.fillMaxWidth().padding(horizontal = 20.dp)) {
-                    Text(
-                        text = "${songs.size} trek",
-                        fontSize = 14.sp,
-                        fontWeight = FontWeight.Medium,
-                        modifier = Modifier.padding(top = 4.dp, bottom = 12.dp)
-                    )
-                    Row(verticalAlignment = Alignment.CenterVertically) {
-                        Box {
-                            Row(
-                                modifier = Modifier
-                                    .clip(CircleShape)
-                                    .background(Sonora.Ink.copy(alpha = 0.12f))
-                                    .clickable { sortMenuOpen = true }
-                                    .padding(horizontal = 18.dp, vertical = 12.dp),
-                                verticalAlignment = Alignment.CenterVertically
-                            ) {
-                                Icon(AppIcons.Sort, contentDescription = null, modifier = Modifier.size(20.dp))
-                                Spacer(Modifier.width(12.dp))
-                                Text(
-                                    text = "Sort by: ${sortMode.label}",
-                                    fontSize = 13.sp,
-                                    fontWeight = FontWeight.Medium
-                                )
-                            }
-                            DropdownMenu(expanded = sortMenuOpen, onDismissRequest = { sortMenuOpen = false }) {
-                                SortMode.entries.forEach { mode ->
-                                    DropdownMenuItem(
-                                        text = { Text(mode.label) },
-                                        onClick = {
-                                            sortMode = mode
-                                            sortMenuOpen = false
-                                        }
-                                    )
-                                }
-                            }
-                        }
-                        Spacer(Modifier.weight(1f))
-                        Text(
-                            text = if (reorderMode) "Done" else "Change order",
-                            fontSize = 13.sp,
-                            fontWeight = FontWeight.Medium,
-                            modifier = Modifier
-                                .alpha(if (songs.size > 1) 1f else 0.4f)
-                                .clip(RoundedCornerShape(8.dp))
-                                .clickable(enabled = songs.size > 1) {
-                                    if (reorderMode) {
-                                        reorderMode = false
-                                    } else {
-                                        // Geser urutan hanya berlaku di urutan kustom tanpa pencarian
-                                        sortMode = SortMode.CUSTOM
-                                        query = ""
-                                        searching = false
-                                        reorderMode = true
-                                    }
-                                }
-                                .padding(horizontal = 8.dp, vertical = 8.dp)
+                } else {
+                    itemsIndexed(shown, key = { index, song -> "$index-${song.url}" }) { index, song ->
+                        PlaylistTrackRow(
+                            song = song,
+                            isCurrent = song.url == currentSongUrl,
+                            isPlaying = isPlaying,
+                            reorder = reorderMode,
+                            canMoveUp = index > 0,
+                            canMoveDown = index < shown.lastIndex,
+                            onClick = { onPlay(shown, index) },
+                            onMore = { menuSong = song },
+                            onMoveUp = { onMoveSong(index, index - 1) },
+                            onMoveDown = { onMoveSong(index, index + 1) }
                         )
                     }
-                    Spacer(Modifier.height(8.dp))
                 }
             }
 
-            if (shown.isEmpty()) {
-                item(key = "empty") {
-                    Box(
-                        modifier = Modifier.fillMaxWidth().padding(top = 32.dp),
-                        contentAlignment = Alignment.Center
-                    ) {
-                        Text(
-                            text = if (songs.isEmpty()) "Belum ada lagu" else "Lagu tidak ditemukan",
-                            color = Sonora.TextSecondary
+            // Bar atas: tombol kembali + judul (muncul setelah judul di cover mepet status bar)
+            HeroTopBars(
+                title = if (searching) "" else playlist.name,
+                listState = listState,
+                titleBottom = titleBottom,
+                backdrop = backdrop,
+                onBack = onBack,
+                trailingInset = 96.dp,
+                contentColor = PlaylistInk,
+                glassDark = true,
+                // Setelah pil kaca di header ikut terbawa naik, aksi yang sama muncul polos di bar atas
+                trailing = { barAlpha, enabled ->
+                    if (!searching) {
+                        Row(
+                            modifier = Modifier
+                                .align(Alignment.TopEnd)
+                                .statusBarsPadding()
+                                .padding(end = 12.dp, top = 8.dp)
+                                .height(40.dp)
+                                .width(88.dp)
+                                .alpha(barAlpha),
+                            horizontalArrangement = Arrangement.SpaceEvenly,
+                            verticalAlignment = Alignment.CenterVertically
+                        ) {
+                            Box(
+                                modifier = Modifier
+                                    .size(40.dp)
+                                    .clip(CircleShape)
+                                    .clickable(enabled = enabled) { searching = true },
+                                contentAlignment = Alignment.Center
+                            ) {
+                                Icon(AppIcons.Search, contentDescription = "Cari", tint = PlaylistInk, modifier = Modifier.size(18.dp))
+                            }
+                            Box(
+                                modifier = Modifier
+                                    .size(40.dp)
+                                    .clip(CircleShape)
+                                    .clickable(enabled = enabled) { showPlaylistMenu = true },
+                                contentAlignment = Alignment.Center
+                            ) {
+                                Icon(AppIcons.MoreVert, contentDescription = "Opsi", tint = PlaylistInk, modifier = Modifier.size(18.dp))
+                            }
+                        }
+                    }
+                }
+            )
+
+            if (searching) {
+                // Kolom cari menggantikan pil Cari + Opsi, melebar dari kanan sampai dekat tombol kembali
+                Box(
+                    modifier = Modifier
+                        .align(Alignment.TopEnd)
+                        .fillMaxWidth()
+                        .statusBarsPadding()
+                        .padding(start = 60.dp, end = 12.dp, top = 8.dp)
+                        .height(40.dp)
+                ) {
+                    Box(modifier = Modifier.matchParentSize().glass(backdrop, CircleShape, dark = true))
+                    Row(modifier = Modifier.fillMaxSize(), verticalAlignment = Alignment.CenterVertically) {
+                        Icon(
+                            imageVector = AppIcons.Search,
+                            contentDescription = null,
+                            tint = PlaylistInk,
+                            modifier = Modifier.padding(start = 14.dp).size(18.dp)
                         )
+                        BasicTextField(
+                            value = query,
+                            onValueChange = { query = it },
+                            singleLine = true,
+                            textStyle = TextStyle(color = PlaylistInk, fontSize = 15.sp),
+                            cursorBrush = SolidColor(PlaylistInk),
+                            modifier = Modifier
+                                .weight(1f)
+                                .padding(horizontal = 10.dp)
+                                .focusRequester(searchFocus),
+                            decorationBox = { inner ->
+                                Box(contentAlignment = Alignment.CenterStart) {
+                                    if (query.isEmpty()) {
+                                        Text("Cari di playlist", color = PlaylistInkSecondary, fontSize = 15.sp)
+                                    }
+                                    inner()
+                                }
+                            }
+                        )
+                        Box(
+                            modifier = Modifier
+                                .size(40.dp)
+                                .clip(CircleShape)
+                                .clickable {
+                                    searching = false
+                                    query = ""
+                                },
+                            contentAlignment = Alignment.Center
+                        ) {
+                            Icon(AppIcons.Close, contentDescription = "Tutup pencarian", tint = PlaylistInk, modifier = Modifier.size(16.dp))
+                        }
                     }
                 }
             } else {
-                itemsIndexed(shown, key = { index, song -> "$index-${song.url}" }) { index, song ->
-                    PlaylistTrackRow(
-                        song = song,
-                        isCurrent = song.url == currentSongUrl,
-                        isPlaying = isPlaying,
-                        reorder = reorderMode,
-                        canMoveUp = index > 0,
-                        canMoveDown = index < shown.lastIndex,
-                        onClick = { onPlay(shown, index) },
-                        onMore = { menuSong = song },
-                        onMoveUp = { onMoveSong(index, index - 1) },
-                        onMoveDown = { onMoveSong(index, index + 1) }
-                    )
-                }
-            }
-        }
-
-        // Bar atas: tombol kembali + judul (muncul setelah judul di cover mepet status bar)
-        HeroTopBars(
-            title = if (searching) "" else playlist.name,
-            listState = listState,
-            titleBottom = titleBottom,
-            backdrop = backdrop,
-            onBack = onBack,
-            trailingInset = 96.dp
-        )
-
-        if (searching) {
-            // Kolom cari menggantikan pil Cari + Opsi, melebar dari kanan sampai dekat tombol kembali
-            Box(
-                modifier = Modifier
-                    .align(Alignment.TopEnd)
-                    .fillMaxWidth()
-                    .statusBarsPadding()
-                    .padding(start = 60.dp, end = 12.dp, top = 8.dp)
-                    .height(40.dp)
-            ) {
-                Box(modifier = Modifier.matchParentSize().glass(backdrop, CircleShape))
-                Row(modifier = Modifier.fillMaxSize(), verticalAlignment = Alignment.CenterVertically) {
-                    Icon(
-                        imageVector = AppIcons.Search,
-                        contentDescription = null,
-                        tint = Sonora.Ink,
-                        modifier = Modifier.padding(start = 14.dp).size(18.dp)
-                    )
-                    BasicTextField(
-                        value = query,
-                        onValueChange = { query = it },
-                        singleLine = true,
-                        textStyle = TextStyle(color = Sonora.Ink, fontSize = 15.sp),
-                        cursorBrush = SolidColor(Sonora.Ink),
-                        modifier = Modifier
-                            .weight(1f)
-                            .padding(horizontal = 10.dp)
-                            .focusRequester(searchFocus),
-                        decorationBox = { inner ->
-                            Box(contentAlignment = Alignment.CenterStart) {
-                                if (query.isEmpty()) {
-                                    Text("Cari di playlist", color = Sonora.TextSecondary, fontSize = 15.sp)
-                                }
-                                inner()
+                // Pil kaca di kanan atas: Cari + titik tiga (menu playlist). Seperti tombol kembali, ia
+                // menempel di header dan ikut terbawa naik saat daftar di-scroll, lalu hilang
+                Box(
+                    modifier = Modifier
+                        .align(Alignment.TopEnd)
+                        .statusBarsPadding()
+                        .padding(end = 12.dp, top = 8.dp)
+                        .graphicsLayer {
+                            val scrolled = if (listState.firstVisibleItemIndex == 0) {
+                                listState.firstVisibleItemScrollOffset.toFloat()
+                            } else {
+                                Float.MAX_VALUE
                             }
+                            translationY = -scrolled.coerceAtMost(100_000f)
+                            alpha = if (listState.firstVisibleItemIndex == 0) 1f else 0f
                         }
-                    )
-                    Box(
-                        modifier = Modifier
-                            .size(40.dp)
-                            .clip(CircleShape)
-                            .clickable {
-                                searching = false
-                                query = ""
-                            },
-                        contentAlignment = Alignment.Center
-                    ) {
-                        Icon(AppIcons.Close, contentDescription = "Tutup pencarian", tint = Sonora.Ink, modifier = Modifier.size(16.dp))
-                    }
-                }
-            }
-        } else {
-            // Pil kaca di kanan atas: Cari + titik tiga (menu playlist)
-            Box(
-                modifier = Modifier
-                    .align(Alignment.TopEnd)
-                    .statusBarsPadding()
-                    .padding(end = 12.dp, top = 8.dp)
-                    .height(40.dp)
-                    .width(88.dp)
-            ) {
-                Box(modifier = Modifier.matchParentSize().glass(backdrop, CircleShape))
-                Row(
-                    modifier = Modifier.fillMaxSize(),
-                    horizontalArrangement = Arrangement.SpaceEvenly,
-                    verticalAlignment = Alignment.CenterVertically
+                        .height(40.dp)
+                        .width(88.dp)
                 ) {
-                    Box(
-                        modifier = Modifier
-                            .size(40.dp)
-                            .clip(CircleShape)
-                            .clickable { searching = true },
-                        contentAlignment = Alignment.Center
+                    Box(modifier = Modifier.matchParentSize().glass(backdrop, CircleShape, dark = true))
+                    Row(
+                        modifier = Modifier.fillMaxSize(),
+                        horizontalArrangement = Arrangement.SpaceEvenly,
+                        verticalAlignment = Alignment.CenterVertically
                     ) {
-                        Icon(AppIcons.Search, contentDescription = "Cari", tint = Sonora.Ink, modifier = Modifier.size(18.dp))
-                    }
-                    Box(
-                        modifier = Modifier
-                            .size(40.dp)
-                            .clip(CircleShape)
-                            .clickable { showPlaylistMenu = true },
-                        contentAlignment = Alignment.Center
-                    ) {
-                        Icon(AppIcons.MoreVert, contentDescription = "Opsi", tint = Sonora.Ink, modifier = Modifier.size(18.dp))
+                        Box(
+                            modifier = Modifier
+                                .size(40.dp)
+                                .clip(CircleShape)
+                                .clickable { searching = true },
+                            contentAlignment = Alignment.Center
+                        ) {
+                            Icon(AppIcons.Search, contentDescription = "Cari", tint = PlaylistInk, modifier = Modifier.size(18.dp))
+                        }
+                        Box(
+                            modifier = Modifier
+                                .size(40.dp)
+                                .clip(CircleShape)
+                                .clickable { showPlaylistMenu = true },
+                            contentAlignment = Alignment.Center
+                        ) {
+                            Icon(AppIcons.MoreVert, contentDescription = "Opsi", tint = PlaylistInk, modifier = Modifier.size(18.dp))
+                        }
                     }
                 }
             }
@@ -582,7 +641,7 @@ private fun PlaylistTrackRow(
                     modifier = Modifier
                         .size(52.dp)
                         .clip(RoundedCornerShape(6.dp))
-                        .background(Sonora.Surface)
+                        .background(Sonora.DarkSurfaceHigh)
                 )
             }
             Spacer(Modifier.width(14.dp))
@@ -600,7 +659,7 @@ private fun PlaylistTrackRow(
                     Text(
                         text = artistLabel(song),
                         fontSize = 13.sp,
-                        color = Sonora.TextSecondary,
+                        color = PlaylistInkSecondary,
                         maxLines = 1,
                         overflow = TextOverflow.Clip,
                         modifier = mod.basicMarquee(iterations = Int.MAX_VALUE)
@@ -631,7 +690,7 @@ private fun PlaylistTrackRow(
         HorizontalDivider(
             modifier = Modifier.padding(horizontal = 20.dp),
             thickness = 0.5.dp,
-            color = Sonora.Ink.copy(alpha = 0.08f)
+            color = PlaylistInk.copy(alpha = 0.08f)
         )
     }
 }

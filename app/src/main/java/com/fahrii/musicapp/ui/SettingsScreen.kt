@@ -11,6 +11,7 @@ import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.animateColorAsState
+import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.animateDpAsState
 import androidx.compose.animation.core.tween
 import androidx.compose.animation.expandVertically
@@ -58,9 +59,11 @@ import androidx.compose.material3.TextButton
 import androidx.compose.material3.minimumInteractiveComponentSize
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableFloatStateOf
 import androidx.compose.runtime.mutableIntStateOf
+import androidx.compose.runtime.mutableStateMapOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.produceState
 import androidx.compose.runtime.remember
@@ -79,6 +82,7 @@ import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.layout.boundsInRoot
 import androidx.compose.ui.layout.onGloballyPositioned
+import androidx.compose.ui.layout.positionInParent
 import androidx.compose.ui.layout.onSizeChanged
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalDensity
@@ -102,6 +106,7 @@ import com.fahrii.musicapp.data.ImportReport
 import com.fahrii.musicapp.data.LyricsFontSize
 import com.fahrii.musicapp.data.SettingsRepository
 import kotlinx.coroutines.delay
+import kotlinx.coroutines.launch
 import java.time.LocalDate
 import kotlin.math.roundToInt
 import androidx.compose.animation.core.Spring
@@ -1150,7 +1155,13 @@ internal fun SonoraSwitch(
     }
 }
 
-/** Pilihan satu dari beberapa, dalam satu pil (dipakai untuk Ukuran lirik). */
+/** Pegas yang sama dengan thumb [SonoraSwitch]: redaman rendah, jadi memantul sedikit di ujungnya. */
+private val SegmentSpring = spring<Float>(dampingRatio = 0.4f, stiffness = 400f)
+
+/**
+ * Pilihan satu dari beberapa, dalam satu pil (dipakai untuk Tema dan Ukuran lirik). Sorotan hijau
+ * meluncur ke pilihan baru dengan pegas yang sama seperti [SonoraSwitch], jadi ikut memantul.
+ */
 @Composable
 private fun <T> SegmentedControl(
     options: List<T>,
@@ -1158,33 +1169,72 @@ private fun <T> SegmentedControl(
     label: (T) -> String,
     onSelect: (T) -> Unit
 ) {
-    Row(
+    // Posisi x dan lebar tiap pilihan di dalam baris (px), terisi setelah diukur
+    val bounds = remember { mutableStateMapOf<Int, Pair<Float, Float>>() }
+    val target = bounds[options.indexOf(selected)]
+    val highlightX = remember { Animatable(0f) }
+    val highlightW = remember { Animatable(0f) }
+    var placed by remember { mutableStateOf(false) }
+    LaunchedEffect(target) {
+        val (x, w) = target ?: return@LaunchedEffect
+        if (!placed) {
+            // Pertama kali tampil: langsung di tempatnya, tidak meluncur dari ujung kiri
+            highlightX.snapTo(x)
+            highlightW.snapTo(w)
+            placed = true
+        } else {
+            launch { highlightX.animateTo(x, SegmentSpring) }
+            launch { highlightW.animateTo(w, SegmentSpring) }
+        }
+    }
+
+    // Box luar yang memotong dan memberi padding, jadi lonjakan pegas yang melewati tepi terpotong rapi
+    Box(
         modifier = Modifier
             .clip(RoundedCornerShape(10.dp))
             .background(SegmentedBackground)
             .padding(2.dp)
-            .selectableGroup()
     ) {
-        options.forEach { option ->
-            val isSelected = option == selected
-            val background by animateColorAsState(
-                if (isSelected) SwitchOnTrack else Color.Transparent,   // sebelumnya: Ink
-                tween(150),
-                label = "segmentBackground"
-            )
-            Text(
-                text = label(option),
-                fontSize = 11.sp,
-                fontWeight = FontWeight.Medium,
-                maxLines = 1,
-                softWrap = false,
-                color = if (isSelected) Sonora.DarkBackground else Sonora.TextSecondary,
-                modifier = Modifier
-                    .clip(RoundedCornerShape(8.dp))
-                    .background(background)
-                    .selectable(selected = isSelected, role = Role.RadioButton, onClick = { onSelect(option) })
-                    .padding(horizontal = 8.dp, vertical = 6.dp)
-            )
+        Row(
+            modifier = Modifier
+                .drawBehind {
+                    // Nilai animasi dibaca di fase gambar saja, jadi tidak memicu recompose tiap frame
+                    val width = highlightW.value
+                    if (width > 0f) {
+                        drawRoundRect(
+                            color = SwitchOnTrack,
+                            topLeft = Offset(highlightX.value, 0f),
+                            size = Size(width, size.height),
+                            cornerRadius = CornerRadius(8.dp.toPx())
+                        )
+                    }
+                }
+                .selectableGroup()
+        ) {
+            options.forEachIndexed { index, option ->
+                val isSelected = option == selected
+                val textColor by animateColorAsState(
+                    if (isSelected) Sonora.DarkBackground else Sonora.TextSecondary,
+                    tween(150),
+                    label = "segmentText"
+                )
+                Text(
+                    text = label(option),
+                    fontSize = 11.sp,
+                    fontWeight = FontWeight.Medium,
+                    maxLines = 1,
+                    softWrap = false,
+                    color = textColor,
+                    modifier = Modifier
+                        .clip(RoundedCornerShape(8.dp))
+                        .selectable(selected = isSelected, role = Role.RadioButton, onClick = { onSelect(option) })
+                        .onGloballyPositioned { coords ->
+                            val entry = coords.positionInParent().x to coords.size.width.toFloat()
+                            if (bounds[index] != entry) bounds[index] = entry
+                        }
+                        .padding(horizontal = 8.dp, vertical = 6.dp)
+                )
+            }
         }
     }
 }
