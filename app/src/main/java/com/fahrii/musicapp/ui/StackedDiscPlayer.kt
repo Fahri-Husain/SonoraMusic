@@ -5,6 +5,7 @@ import androidx.compose.animation.AnimatedContent
 import androidx.compose.animation.Crossfade
 import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.FastOutSlowInEasing
+import androidx.compose.animation.core.LinearEasing
 import androidx.compose.animation.core.animate
 import androidx.compose.animation.core.tween
 import androidx.compose.animation.fadeIn
@@ -54,6 +55,7 @@ import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.key
 import androidx.compose.runtime.mutableFloatStateOf
+import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateMapOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -141,6 +143,67 @@ private const val ARC_START_DEG = 0f
 private const val ARC_END_DEG = 180f
 private const val BACK_DISC_SCALE = 0.895f // skala cakram yang mengintip; lebar kolom abu mengikutinya
 
+// Animasi "tempat pengambilan bola bowling" saat lagu berganti: cakram paling bawah keluar, lalu cakram di
+// atasnya meluncur turun satu per satu berurutan, masing-masing mendarat dengan dua pantulan kecil.
+private const val CASCADE_STAGGER = 0.07f // detik: jeda antar cakram (yang di atas menyusul yang di bawah)
+private const val CASCADE_DROP = 0.40f // detik: satu cakram jatuh sampai selesai memantul
+private const val CASCADE_PREV = 0.28f // detik: animasi ke lagu sebelumnya (halus, tanpa pantulan)
+private const val CASCADE_REBOUND_1 = 0.14f // tinggi pantulan pertama, satuan langkah slot (1 = jarak antar cakram)
+private const val CASCADE_REBOUND_2 = 0.04f // tinggi pantulan kedua
+
+/** Lagu di tengah beserta lagu di atas (berikutnya) dan di bawah (sebelumnya) yang sedang ditampilkan. */
+private data class DiscStackSnapshot(val url: String, val nextUrl: String?, val prevUrl: String?)
+
+/** Arah perpindahan dari tumpukan [prev] ke lagu [newUrl]: 1 = berikutnya, -1 = sebelumnya, 0 = loncat. */
+private fun discTransitionDir(prev: DiscStackSnapshot, newUrl: String): Int = when (newUrl) {
+    prev.nextUrl -> 1
+    prev.prevUrl -> -1
+    else -> 0
+}
+
+/** Lama seluruh animasi (detik): sampai cakram teratas selesai memantul. */
+private fun cascadeTotal(dir: Int): Float = if (dir > 0) CASCADE_DROP + 4 * CASCADE_STAGGER else CASCADE_PREV
+
+/**
+ * Sisa jarak jatuh satu cakram pada waktu relatif [u] (0..1): 1 = masih di posisi awal (satu langkah di atas),
+ * 0 = mendarat. Jatuh dengan percepatan (seperti gravitasi), lalu memantul naik dua kali dengan tinggi mengecil.
+ */
+private fun dropRemaining(u: Float): Float {
+    val fall = 0.55f
+    val bounce1 = 0.28f
+    return when {
+        u <= 0f -> 1f
+        u < fall -> 1f - (u / fall) * (u / fall)
+        u < fall + bounce1 -> {
+            val v = (u - fall) / bounce1
+            4f * CASCADE_REBOUND_1 * v * (1f - v)
+        }
+        u < 1f -> {
+            val v = (u - fall - bounce1) / (1f - fall - bounce1)
+            4f * CASCADE_REBOUND_2 * v * (1f - v)
+        }
+        else -> 0f
+    }
+}
+
+/**
+ * Kemajuan (0..1) cakram yang tadinya di slot [k] pada [t] detik sejak animasi dimulai. Untuk lagu berikutnya
+ * (dir > 0) cakram di slot 0 (yang selesai) keluar duluan ke bawah tanpa pantulan; tiap cakram di atasnya mulai
+ * [CASCADE_STAGGER] detik setelah cakram di bawahnya, jadi seperti bola yang menggelinding turun satu per satu.
+ */
+private fun cascadeProgress(dir: Int, k: Int, t: Float): Float {
+    if (dir > 0) {
+        if (k <= 0) {
+            val u = (t / (CASCADE_DROP * 0.45f)).coerceIn(0f, 1f)
+            return u * u
+        }
+        val u = ((t - k.coerceAtMost(4) * CASCADE_STAGGER) / CASCADE_DROP).coerceIn(0f, 1f)
+        return 1f - dropRemaining(u)
+    }
+    val inv = 1f - (t / CASCADE_PREV).coerceIn(0f, 1f)
+    return 1f - inv * inv * inv
+}
+
 // Mode antrean
 private val LyricStripSpace = 72.dp // baris lirik (56 dp) + padding atas dan bawah 8 dp; sekarang ada di dasar area cakram
 private val QueueDiscTopGap = 12.dp // jarak ujung atas cakram utama ke bar atas saat mode antrean
@@ -176,7 +239,7 @@ private fun slotScale(s: Float): Float = when {
 
 private fun slotAlpha(s: Float): Float = when {
     s <= -1f -> 0f
-    s < 0f -> s + 1f
+    s < 0f -> ((s + 1f) / 0.75f).coerceIn(0f, 1f) // tetap pekat sedikit melewati tengah (pantulan)
     s <= 3f -> 1f
     s < 4f -> 4f - s
     else -> 0f
@@ -282,7 +345,6 @@ internal fun StackedDiscBody(
     // Geser cakram: t > 0 = menuju lagu berikutnya (cakram digeser ke bawah), t < 0 = lagu sebelumnya.
     // Satuan t = satu langkah slot (jarak cakram utama ke cakram di atasnya).
     var dragT by remember { mutableFloatStateOf(0f) }
-    var committedFromUrl by remember { mutableStateOf<String?>(null) }
     var committing by remember { mutableStateOf(false) }
 
     // Nilai terbaru untuk dibaca dari pointerInput, yang tidak dibuat ulang tiap recompose
@@ -295,16 +357,100 @@ internal fun StackedDiscBody(
     val onSeekFinishNow by rememberUpdatedState(onSeekFinish)
     val onToggleLikeNow by rememberUpdatedState(onToggleLike)
 
-    // Setelah lagu berganti lewat geseran, cakram baru sudah di tengah: reset posisi geser
-    LaunchedEffect(song.url) {
-        dragT = 0f
-        committedFromUrl = null
+    // Animasi "tempat pengambilan bola bowling" saat lagu berganti. [cascadeT] = waktu (detik) sejak animasi
+    // dimulai; posisi tiap cakram dihitung dari waktu itu oleh [slotPos]. [shownSlots] mencatat lagu di tengah
+    // beserta lagu di atas dan di bawahnya, untuk mengetahui arah perpindahan saat lagu berganti.
+    var cascadeDir by remember { mutableIntStateOf(0) } // 0 = diam, 1 = ke lagu berikutnya, -1 = ke sebelumnya
+    var cascadeBase by remember { mutableFloatStateOf(0f) } // jarak (langkah slot) yang sudah ditempuh jari
+    var cascadeSwapped by remember { mutableStateOf(false) } // true = lagu sudah berganti, tumpukan baru dipakai
+    val cascadeT = remember { Animatable(0f) }
+    var shownSlots by remember {
+        mutableStateOf(DiscStackSnapshot(song.url, state.nextSong?.url, state.previousSong?.url))
     }
 
-    // Selama menunggu lagu berganti, posisi tetap di sisi tujuan; begitu lagu berganti posisi langsung 0
-    // (di frame yang sama) supaya tidak ada kedipan.
-    fun shift(): Float =
-        if (committedFromUrl != null && currentSong.url != committedFromUrl) 0f else dragT
+    // Menjalankan waktu animasi sampai selesai. Kalau lagu sudah berganti, kembali ke keadaan diam (posisi akhir
+    // animasi sama persis dengan posisi diam, jadi tidak ada loncatan); kalau belum, efek pergantian lagu yang
+    // menutupnya.
+    suspend fun playCascade(dir: Int) {
+        val total = cascadeTotal(dir)
+        cascadeT.animateTo(total, tween((total * 1000).toInt(), easing = LinearEasing))
+        if (cascadeSwapped) {
+            cascadeDir = 0
+            cascadeSwapped = false
+            cascadeBase = 0f
+        }
+    }
+
+    // Lagu berganti (geser, tombol next/previous, atau otomatis).
+    LaunchedEffect(song.url) {
+        val prev = shownSlots
+        if (prev.url == song.url) return@LaunchedEffect // tampil pertama kali
+        val snapshot = DiscStackSnapshot(song.url, state.nextSong?.url, state.previousSong?.url)
+        if (cascadeDir != 0 && !cascadeSwapped) {
+            // Lanjutan geseran: animasi sudah berjalan di tumpukan lama, tinggal pindah ke tumpukan baru
+            cascadeSwapped = true
+            shownSlots = snapshot
+            if (cascadeT.value >= cascadeTotal(cascadeDir)) {
+                cascadeDir = 0
+                cascadeSwapped = false
+                cascadeBase = 0f
+            }
+            return@LaunchedEffect
+        }
+        val dir = discTransitionDir(prev, song.url)
+        if (dir == 0) {
+            // Loncat jauh di antrean: ganti langsung tanpa animasi
+            cascadeDir = 0
+            cascadeSwapped = false
+            cascadeBase = 0f
+            dragT = 0f
+            shownSlots = snapshot
+            return@LaunchedEffect
+        }
+        val base = abs(dragT)
+        cascadeT.snapTo(0f)
+        cascadeBase = base
+        cascadeSwapped = true
+        cascadeDir = dir
+        dragT = 0f
+        shownSlots = snapshot
+        playCascade(dir)
+    }
+    // Lagu di atas/bawah bisa berubah tanpa lagu tengah berganti (antrean diubah, shuffle): catat supaya arah
+    // perpindahan berikutnya tetap benar. Dideklarasikan setelah efek di atas, jadi saat lagu berganti efek
+    // di atas jalan lebih dulu.
+    LaunchedEffect(state.nextSong?.url, state.previousSong?.url) {
+        if (shownSlots.url == song.url) {
+            shownSlots = DiscStackSnapshot(song.url, state.nextSong?.url, state.previousSong?.url)
+        }
+    }
+
+    // Posisi cakram di slot [slot]: 0 = di tengah, 1 = satu langkah di atas, -1 = satu langkah di bawah.
+    // Diam: semua cakram ikut jari (dragT). Saat animasi, cakram yang tadinya di slot k pindah ke slot k - dir;
+    // setelah lagu berganti nomor slot bergeser dir langkah, jadi k = slot + dir.
+    fun slotPos(slot: Int): Float {
+        val prev = shownSlots
+        var dir = cascadeDir
+        var swapped = cascadeSwapped
+        var base = cascadeBase
+        var t = cascadeT.value
+        if (prev.url != currentSong.url) {
+            // Lagu sudah berganti tapi efek pergantian belum jalan (frame pertama): tumpukan baru harus tampak
+            // sama dengan tumpukan lama supaya tidak ada kedipan.
+            if (dir != 0 && !swapped) {
+                swapped = true // lanjutan geseran: animasi sudah jalan, tinggal pakai tumpukan baru
+            } else {
+                dir = discTransitionDir(prev, currentSong.url)
+                swapped = true
+                base = abs(dragT)
+                t = 0f
+            }
+        }
+        if (dir == 0) return slot - dragT
+        val k = if (swapped) slot + dir else slot
+        val eff = base + (1f - base) * cascadeProgress(dir, k, t)
+        return k - dir * eff
+    }
 
     // Cakram yang ditampilkan per slot. Untuk slot 2 sampai 4 dipakai urutan antrean, jadi hanya saat shuffle mati
     // (dengan shuffle, urutan putar sebenarnya tidak sama dengan urutan antrean).
@@ -404,7 +550,7 @@ internal fun StackedDiscBody(
                 val listHeight = (maxHeight - listTop - 4.dp).coerceAtLeast(0.dp)
 
                 fun onDragDelta(dy: Float) {
-                    if (committing) return
+                    if (committing || cascadeDir != 0) return
                     val target = dragT + dy / radiusPx
                     // Tidak ada lagu di arah itu: geseran terasa berat
                     val hasTarget = if (target > 0f) hasNextSong else hasPreviousSong
@@ -413,7 +559,7 @@ internal fun StackedDiscBody(
                 }
 
                 fun onDragEnd(velocityY: Float) {
-                    if (committing) return
+                    if (committing || cascadeDir != 0) return
                     val t = dragT
                     val goingNext = t > 0f
                     val hasTarget = if (goingNext) hasNextSong else hasPreviousSong
@@ -423,15 +569,27 @@ internal fun StackedDiscBody(
                         if (hasTarget && (farEnough || fastEnough)) {
                             committing = true
                             val startUrl = currentSong.url
-                            committedFromUrl = startUrl
-                            animate(t, if (goingNext) 1f else -1f, animationSpec = tween(180)) { v, _ -> dragT = v }
+                            val dir = if (goingNext) 1 else -1
+                            // Animasi langsung jalan dari posisi jari di tumpukan lama; begitu lagu berganti,
+                            // efek pergantian lagu memindahkannya ke tumpukan baru tanpa putus
+                            cascadeT.snapTo(0f)
+                            cascadeBase = abs(t)
+                            cascadeSwapped = false
+                            cascadeDir = dir
+                            dragT = 0f
                             if (goingNext) viewModel.next() else viewModel.skipToPrevious()
+                            val cascadeJob = launch { playCascade(dir) }
                             val changed = withTimeoutOrNull(1_500) {
                                 snapshotFlow { currentSong.url }.first { it != startUrl }
                             }
                             if (changed == null) {
-                                // Lagu tidak berganti (mis. gagal): kembalikan tumpukan ke tengah
-                                committedFromUrl = null
+                                // Lagu tidak berganti (mis. gagal): kembalikan tumpukan ke tengah. Posisi akhir
+                                // animasi sama dengan geseran penuh (dragT = dir), lalu dikembalikan ke 0.
+                                cascadeJob.join()
+                                cascadeDir = 0
+                                cascadeSwapped = false
+                                cascadeBase = 0f
+                                dragT = dir.toFloat()
                                 animate(dragT, 0f, animationSpec = tween(320)) { v, _ -> dragT = v }
                             }
                             committing = false
@@ -570,7 +728,7 @@ internal fun StackedDiscBody(
                             DiscLayer(
                                 song = s,
                                 slot = slot,
-                                shift = { shift() },
+                                position = { slotPos(slot) },
                                 slot3 = slot3,
                                 queueProgress = { queueProgress.value },
                                 queueShiftPx = queueShiftPx,
@@ -742,7 +900,7 @@ internal fun StackedDiscBody(
 private fun BoxScope.DiscLayer(
     song: Song,
     slot: Int,
-    shift: () -> Float,
+    position: () -> Float,
     slot3: Float,
     queueProgress: () -> Float,
     queueShiftPx: Float,
@@ -760,7 +918,7 @@ private fun BoxScope.DiscLayer(
             .offset(y = top)
             .size(radius * 2)
             .graphicsLayer {
-                val s = slot - shift()
+                val s = position()
                 val qv = queueProgress()
                 // Mode antrean: seluruh tumpukan naik; cakram yang mengintip di atas memudar, cakram utama tetap
                 translationY = slotOffset(s, slot3) * radius.toPx() - queueShiftPx * qv
@@ -775,7 +933,7 @@ private fun BoxScope.DiscLayer(
             // Bayangan putih (glow) di sekeliling cakram. Kekuatannya mengikuti kedekatan cakram dengan
             // posisi utama (sama seperti teks di dalam cakram), jadi tidak muncul tiba-tiba saat berganti lagu.
             .drawBehind {
-                val strength = (1f - abs(slot - shift())).coerceIn(0f, 1f)
+                val strength = (1f - abs(position())).coerceIn(0f, 1f)
                 if (strength > 0f) {
                     val r = size.minDimension / 2f
                     drawCircle(
@@ -807,7 +965,10 @@ private fun BoxScope.DiscLayer(
             Column(
                 modifier = Modifier
                     .fillMaxSize()
-                    .graphicsLayer { alpha = (1f - abs(slot - shift())).coerceIn(0f, 1f) }
+                    .graphicsLayer {
+                        val d = abs(position())
+                        alpha = (1f - (d - 0.2f).coerceAtLeast(0f) / 0.8f).coerceIn(0f, 1f)
+                    }
                     .clip(CircleShape)
                     .background(
                         Brush.verticalGradient(
