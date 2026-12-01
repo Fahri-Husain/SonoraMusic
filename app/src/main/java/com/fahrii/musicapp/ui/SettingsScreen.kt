@@ -10,7 +10,6 @@ import android.widget.Toast
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.animation.AnimatedVisibility
-import androidx.compose.animation.animateColorAsState
 import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.animateDpAsState
 import androidx.compose.animation.core.tween
@@ -116,6 +115,7 @@ import androidx.compose.ui.draw.rotate
 import com.fahrii.musicapp.data.PlayerUiStyle
 import com.fahrii.musicapp.data.ThemeMode
 import androidx.compose.ui.draw.alpha
+import androidx.compose.ui.graphics.lerp
 
 /** Data yang bisa dihapus dari halaman Pengaturan; menentukan teks dialog konfirmasinya. */
 private enum class ClearTarget(
@@ -1112,8 +1112,10 @@ internal fun SonoraSwitch(
     label: String,
     modifier: Modifier = Modifier
 ) {
-    val track by animateColorAsState(if (checked) SwitchOnTrack else ControlOffTrack, tween(200), label = "switchTrack")
-    val thumb by animateColorAsState(if (checked) Sonora.DarkBackground else SwitchOnTrack, tween(200), label = "switchThumb")
+    val checkedFraction by animateFloatAsState(if (checked) 1f else 0f, tween(200), label = "switchChecked")
+    val track = lerp(ControlOffTrack, SwitchOnTrack, checkedFraction)
+    val thumbOn = if (Sonora.isDark) Sonora.DarkBackground else Color.White
+    val thumb = lerp(SwitchOnTrack, thumbOn, checkedFraction)
     val thumbSize by animateDpAsState(
         targetValue = if (checked) 22.dp else 16.dp,
         animationSpec = spring(dampingRatio = 0.4f, stiffness = 400f),
@@ -1213,11 +1215,13 @@ private fun <T> SegmentedControl(
         ) {
             options.forEachIndexed { index, option ->
                 val isSelected = option == selected
-                val textColor by animateColorAsState(
-                    if (isSelected) Sonora.DarkBackground else Sonora.TextSecondary,
+                // Animasikan status terpilih saja, bukan warnanya, supaya ganti tema tidak ngedip
+                val selectedFraction by animateFloatAsState(
+                    if (isSelected) 1f else 0f,
                     tween(150),
                     label = "segmentText"
                 )
+                val textColor = lerp(Sonora.TextSecondary, Sonora.DarkBackground, selectedFraction)
                 Text(
                     text = label(option),
                     fontSize = 11.sp,

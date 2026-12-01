@@ -17,7 +17,7 @@ import androidx.compose.ui.graphics.RectangleShape
 import androidx.compose.ui.graphics.Shape
 
 /**
- * Latar skeleton: warna permukaan gelap dengan kilau tipis yang bergerak dari kiri ke kanan.
+ * Latar skeleton: warna permukaan (mengikuti tema) dengan kilau tipis yang bergerak dari kiri ke kanan.
  * Dipakai untuk kotak-kotak penanda selagi data dimuat.
  */
 @Composable
@@ -35,13 +35,18 @@ fun Modifier.shimmerBackground(shape: Shape = RectangleShape): Modifier {
     return this
         .clip(shape)
         .drawBehind {
-            drawRect(Sonora.Surface)
+            // Light mode: Surface putih + kilau putih = tak terlihat, jadi pakai dasar abu muda
+            // dan kilau putih yang lebih pekat. Dark mode tetap seperti semula.
+            val dark = Sonora.isDark
+            val base = if (dark) Sonora.Surface else Sonora.SurfaceHigh
+            val highlight = if (dark) Color.White.copy(alpha = 0.09f) else Color.White.copy(alpha = 0.75f)
+            drawRect(base)
             val sweep = size.width.coerceAtLeast(1f)
             // Kilau mulai dari luar kiri, lewat seluruh lebar, lalu keluar di kanan
             val x = -sweep + (size.width + sweep) * progress.value
             drawRect(
                 Brush.linearGradient(
-                    colors = listOf(Color.Transparent, Color.White.copy(alpha = 0.09f), Color.Transparent),
+                    colors = listOf(Color.Transparent, highlight, Color.Transparent),
                     start = Offset(x, 0f),
                     end = Offset(x + sweep, 0f)
                 )
