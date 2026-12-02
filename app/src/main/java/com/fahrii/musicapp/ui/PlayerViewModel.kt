@@ -331,7 +331,10 @@ class PlayerViewModel(app: Application) : AndroidViewModel(app) {
 
         autoplayJob?.cancel()
         autoplayJob = viewModelScope.launch {
-            val related = MusicRepository.fetchRelatedSongs(current.mediaId)
+            val related = MusicRepository.fetchRelatedSongs(
+                current.mediaId,
+                artistHint = current.mediaMetadata.artist?.toString()
+            )
             val c = controller ?: return@launch
             // Selagi menunggu, pengguna bisa saja ganti lagu atau antrean: jangan sambung kalau sudah tidak cocok
             if (!queueAllowsAutoplay || c.currentMediaItem?.mediaId != current.mediaId || c.hasNextMediaItem()) {

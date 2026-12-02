@@ -49,15 +49,19 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.drawWithContent
 import androidx.compose.ui.draw.shadow
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Rect
 import androidx.compose.ui.geometry.isSpecified
+import androidx.compose.ui.graphics.BlendMode
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.CompositingStrategy
 import androidx.compose.ui.graphics.Path
 import androidx.compose.ui.graphics.PathMeasure
 import androidx.compose.ui.graphics.StrokeCap
+import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.layout.ContentScale
@@ -98,7 +102,7 @@ private val CardOnInk: Color get() = if (CardDark) Sonora.DarkBackground else Co
 private val CardAccent: Color get() = Sonora.Accent // garis, teks, ikon
 private val CardAccentFill: Color get() = Sonora.AccentFill // isian tombol
 private val CardOnAccentFill: Color get() = Sonora.onAccentFill(Color(0xFF151517))
-private val CardTrack: Color get() = Sonora.AccentFill.copy(alpha = if (CardDark) 0.30f else 0.60f)
+private val CardTrack: Color get() = CardInk.copy(alpha = if (CardDark) 0.25f else 0.20f) // abu-abu: bagian yang belum dilewati
 private val CardSurface: Color get() = if (CardDark) Color.White.copy(alpha = 0.07f) else Color.White.copy(alpha = 0.6f)
 
 private val CoverCorner = 24.dp // sudut cover
@@ -113,10 +117,10 @@ private const val LABEL_MS = 300
 // Label "Crossfading": fade + expand/shrink berdurasi sama supaya waktu di bawahnya bergeser halus bersamaan
 private val LabelEnter: EnterTransition =
     fadeIn(tween(LABEL_MS, easing = FastOutSlowInEasing)) +
-        expandVertically(tween(LABEL_MS, easing = FastOutSlowInEasing), expandFrom = Alignment.Top)
+            expandVertically(tween(LABEL_MS, easing = FastOutSlowInEasing), expandFrom = Alignment.Top)
 private val LabelExit: ExitTransition =
     fadeOut(tween(LABEL_MS, easing = FastOutSlowInEasing)) +
-        shrinkVertically(tween(LABEL_MS, easing = FastOutSlowInEasing), shrinkTowards = Alignment.Top)
+            shrinkVertically(tween(LABEL_MS, easing = FastOutSlowInEasing), shrinkTowards = Alignment.Top)
 
 private fun formatCardTime(ms: Long): String {
     val totalSeconds = (ms / 1000).coerceAtLeast(0)
@@ -511,7 +515,7 @@ private fun SquareProgressFrame(
                     val down = awaitFirstDown(requireUnconsumed = true)
                     val p = down.position
                     val inCover = p.x > ignoreInsetPx && p.x < size.width - ignoreInsetPx &&
-                        p.y > ignoreInsetPx && p.y < size.height - ignoreInsetPx
+                            p.y > ignoreInsetPx && p.y < size.height - ignoreInsetPx
                     if (inCover) return@awaitEachGesture
                     down.consume()
                     currentOnChange(geometry.fractionAt(p))
@@ -552,7 +556,8 @@ private fun SquareProgressFrame(
 // ---------------------------------------------------------------------------------------------
 
 /**
- * Lirik yang sedang dinyanyikan (warna accent) dengan baris berikutnya di bawahnya (redup), rata tengah.
+ * Tiga baris lirik rata tengah: sebelumnya (redup), sekarang (accent), berikutnya (redup), dengan ukuran kecil.
+ * Ujung atas dan bawah memudar (gradasi) seperti tampilan lirik di player default.
  * Tingginya dikunci supaya kontrol di bawahnya tidak bergeser saat lirik berganti, atau belum/tidak ada.
  */
 @Composable
@@ -566,14 +571,14 @@ private fun CardLyrics(
     Box(
         modifier = modifier
             .fillMaxWidth()
-            .height(92.dp)
+            .height(112.dp)
             .clickable(
                 enabled = hasLyrics,
                 interactionSource = remember { MutableInteractionSource() },
                 indication = null,
                 onClick = onClick
             ),
-        contentAlignment = Alignment.Center
+        contentAlignment = Alignment.TopCenter
     ) {
         when {
             lines == null -> Text("Memuat lirik…", fontSize = 14.sp, color = CardInk.copy(alpha = 0.5f))
@@ -583,45 +588,60 @@ private fun CardLyrics(
                 AnimatedContent(
                     targetState = index,
                     modifier = Modifier.fillMaxWidth(),
-                    contentAlignment = Alignment.Center,
+                    contentAlignment = Alignment.TopCenter,
                     transitionSpec = {
                         val dir = if (targetState > initialState) 1 else -1
                         (slideInVertically(tween(300)) { dir * it / 4 } + fadeIn(tween(300))) togetherWith
-                            (slideOutVertically(tween(300)) { -dir * it / 4 } + fadeOut(tween(200)))
+                                (slideOutVertically(tween(300)) { -dir * it / 4 } + fadeOut(tween(200)))
                     },
                     label = "cardLyrics"
                 ) { i ->
-                    // Baris kosong (jeda instrumental) ditandai not
+                    // Baris kosong (jeda instrumental) ditandai not; baris yang tidak ada dibiarkan kosong
+                    val previous = lines.getOrNull(i - 1)?.text?.ifBlank { "♪" }.orEmpty()
                     val current = if (i >= 0) lines[i].text.ifBlank { "♪" } else ""
-                    val next = lines.getOrNull(i + 1)?.text?.ifBlank { "♪" } ?: ""
+                    val next = lines.getOrNull(i + 1)?.text?.ifBlank { "♪" }.orEmpty()
                     Column(
-                        modifier = Modifier.fillMaxWidth(),
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .graphicsLayer { compositingStrategy = CompositingStrategy.Offscreen }
+                            .drawWithContent {
+                                drawContent()
+                                // Ujung atas (lirik sebelumnya) dan bawah (lirik berikutnya) memudar.
+                                drawRect(
+                                    brush = Brush.verticalGradient(
+                                        0f to Color.Transparent,
+                                        0.3f to Color.Black,
+                                        0.7f to Color.Black,
+                                        1f to Color.Transparent
+                                    ),
+                                    blendMode = BlendMode.DstIn
+                                )
+                            },
                         horizontalAlignment = Alignment.CenterHorizontally
                     ) {
-                        Text(
-                            text = current,
-                            fontSize = 19.sp,
-                            fontWeight = FontWeight.SemiBold,
-                            color = CardAccent,
-                            textAlign = TextAlign.Center,
-                            maxLines = 2,
-                            overflow = TextOverflow.Ellipsis
-                        )
-                        Spacer(Modifier.height(6.dp))
-                        Text(
-                            text = next,
-                            fontSize = 14.sp,
-                            fontWeight = FontWeight.Medium,
-                            color = CardInk.copy(alpha = 0.45f),
-                            textAlign = TextAlign.Center,
-                            maxLines = 1,
-                            overflow = TextOverflow.Ellipsis
-                        )
+                        CardLyricLine(previous, current = false)
+                        CardLyricLine(current, current = true)
+                        CardLyricLine(next, current = false)
                     }
                 }
             }
         }
     }
+}
+
+/** Satu lirik; kalau panjang turun ke baris berikutnya (tanpa titik-titik), seperti di player default. */
+@Composable
+private fun CardLyricLine(text: String, current: Boolean) {
+    Text(
+        text = text,
+        fontSize = if (current) 16.sp else 13.sp,
+        fontWeight = if (current) FontWeight.SemiBold else FontWeight.Normal,
+        color = if (current) CardAccent else CardInk.copy(alpha = 0.35f),
+        textAlign = TextAlign.Center,
+        modifier = Modifier
+            .fillMaxWidth()
+            .padding(vertical = 2.dp)
+    )
 }
 
 /** Kartu lagu berikutnya: cover kecil, artis, judul, dan tombol putar. Mengetuknya memutar lagu itu. */

@@ -1,6 +1,9 @@
 package com.fahrii.musicapp.data
 
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.async
+import kotlinx.coroutines.awaitAll
+import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.withContext
 import org.schabi.newpipe.extractor.NewPipe
 import org.schabi.newpipe.extractor.ServiceList
@@ -56,6 +59,9 @@ object MusicRepository {
     private data class CachedUrl(val url: String, val expiresAtMs: Long)
 
     private val urlCache = ConcurrentHashMap<String, CachedUrl>()
+
+    /** URL stream yang pernah menghasilkan error HTTP (mis. 403/410); tidak dipilih lagi kalau ada alternatif. */
+    private val failedStreamUrls: MutableSet<String> = ConcurrentHashMap.newKeySet()
 
     @Volatile
     private var initialized = false
@@ -500,12 +506,32 @@ object MusicRepository {
 
         // Utamakan M4A (paling kompatibel); kalau tidak ada, pakai format apa pun
         val pool = candidates.filter { it.format == MediaFormat.M4A }.ifEmpty { candidates }
-        val audio = pickByQuality(pool, quality)
+        // Lewati stream yang tadi error; kalau semuanya pernah error, pakai semuanya lagi
+        val usable = pool.filter { it.content !in failedStreamUrls }.ifEmpty { pool }
+        val audio = pickByQuality(usable, quality)
             ?: throw IllegalStateException("Stream audio tidak ditemukan")
 
         val url = audio.content
         urlCache[cacheKey] = CachedUrl(url, now + URL_TTL_MS)
         return url
+    }
+
+    /**
+     * Dipanggil saat lagu [songUrl] gagal diputar karena stream-nya error (mis. HTTP 403/410 karena URL
+     * kedaluwarsa atau ditolak). URL stream-nya dibuang dari cache dan ditandai gagal, sehingga percobaan
+     * ulang benar-benar mengambil stream baru, bukan memakai URL rusak yang sama selama 20 menit.
+     */
+    fun invalidateStream(songUrl: String) {
+        val videoUrl = if (urlScheme(songUrl) == "sonora") {
+            searchCache[urlQueryParam(songUrl, "q").orEmpty()]
+        } else songUrl
+        if (videoUrl.isNullOrBlank()) return
+        val prefix = "$videoUrl|"
+        urlCache.entries.removeIf { (key, cached) ->
+            val match = key.startsWith(prefix)
+            if (match) failedStreamUrls.add(cached.url)
+            match
+        }
     }
 
     /** Pilih stream sesuai [quality]; bitrate yang tidak diketahui (<= 0) dianggap paling rendah. */
@@ -621,12 +647,86 @@ object MusicRepository {
         resolved
     }
 
+    /** Judul yang menandakan itu video (klip, live, lirik, dsb.), bukan rekaman lagunya. */
+    private val videoTitleRegex = Regex(
+        """(?i)(official\s+(music\s+)?video|music\s+video|lyrics?\s+video|video\s+clip|visuali[sz]er|""" +
+                """\(\s*mv\s*\)|\[\s*mv\s*\]|\bm/v\b|\blive\s+(at|from|in|on|session|performance)\b|""" +
+                """\(\s*live\s*\)|\[\s*live\s*\]|reaction|trailer|full\s+album|podcast|interview)"""
+    )
+
     /**
-     * Lagu yang terkait dengan [songUrl] (rekomendasi YouTube) untuk putar otomatis. Lagu dari
-     * Beranda ("sonora://search") dicari dulu video aslinya. Video yang terlalu pendek atau panjang
-     * dibuang supaya yang masuk antrean berupa lagu, bukan podcast atau klip. Kosong kalau gagal.
+     * Item YouTube yang berupa lagu, bukan video: diunggah oleh channel otomatis "Nama Artis - Topic"
+     * (rilis audio resmi YouTube Music) dan judulnya tidak bertanda video.
      */
-    suspend fun fetchRelatedSongs(songUrl: String, limit: Int = 12): List<Song> =
+    private fun isSongItem(item: StreamInfoItem): Boolean =
+        (item.uploaderName ?: "").trimEnd().endsWith(" - Topic") && !videoTitleRegex.containsMatchIn(item.name)
+
+    private fun StreamInfoItem.toSong(): Song = Song(
+        url = url,
+        title = name,
+        artist = (uploaderName ?: "").removeSuffix(" - Topic").ifBlank { "Unknown artist" },
+        thumbnailUrl = hdThumbnail(thumbnails.lastOrNull()?.url),
+        durationSeconds = duration
+    )
+
+    /** Kunci nama artis (huruf kecil, dipecah di "&", koma, "feat", dsb.) untuk membandingkan apakah artisnya sama. */
+    private fun artistKeys(artist: String): Set<String> =
+        artist.lowercase()
+            .split(Regex("""\s*(?:&|,|;|\s+x\s+|\s+(?:feat\.?|ft\.?|featuring|with)\s+)\s*"""))
+            .map { it.trim() }
+            .filter { it.isNotEmpty() }
+            .toSet()
+
+    /** Hasil pencarian khusus lagu (filter "Songs" YouTube Music): sudah berupa lagu, bukan video. */
+    private fun songSearch(query: String): List<StreamInfoItem> {
+        val extractor = ServiceList.YouTube.getSearchExtractor(
+            query,
+            listOf(YoutubeSearchQueryHandlerFactory.MUSIC_SONGS),
+            ""
+        )
+        extractor.fetchPage()
+        return extractor.initialPage.items.filterIsInstance<StreamInfoItem>()
+    }
+
+    /** Artis video [videoUrl] dan rekomendasi YouTube-nya (video apa pun yang durasinya wajar), tanpa video itu sendiri. */
+    private fun relatedItemsOf(videoUrl: String): Pair<String, List<StreamInfoItem>> {
+        val info = StreamInfo.getInfo(ServiceList.YouTube, videoUrl)
+        val artist = (info.uploaderName ?: "").removeSuffix(" - Topic").trim()
+        val items = info.relatedItems
+            .filterIsInstance<StreamInfoItem>()
+            .filter { it.duration in 60L..600L && it.url != videoUrl }
+        return artist to items
+    }
+
+    /**
+     * Ubah item rekomendasi jadi lagu. Yang sudah berupa lagu (channel "- Topic") dipakai langsung. Yang
+     * berupa video (klip resmi, live, dsb.) dicarikan versi lagunya lewat pencarian khusus lagu, jadi yang
+     * masuk antrean tetap lagu. Null kalau versi lagunya tidak ketemu.
+     */
+    private fun toSongVersion(item: StreamInfoItem): Song? {
+        if (isSongItem(item)) return item.toSong()
+        val artist = (item.uploaderName ?: "").removeSuffix(" - Topic")
+            .replace(Regex("""(?i)\s*(vevo|official)$"""), "").trim()
+        val title = item.name.replace(videoTitleRegex, " ").replace(Regex("""[\(\[][^)\]]*[\)\]]"""), " ")
+            .replace(Regex("""\s+"""), " ").trim()
+        if (title.isEmpty()) return null
+        return runCatching {
+            songSearch("$title $artist".trim())
+                .firstOrNull { it.duration in 60L..600L && !videoTitleRegex.containsMatchIn(it.name) }
+                ?.toSong()
+        }.getOrNull()
+    }
+
+    /**
+     * "Radio" ala Spotify untuk [songUrl]: campuran sedikit lagu dari artis yang sama ([SEED_ARTIST_SHARE]) dan
+     * sisanya dari artis lain yang segenre (rekomendasi YouTube), diacak. Tiap artis lain dibatasi
+     * [MAX_PER_ARTIST] lagu supaya tidak ada yang dominan. Lagu dari Beranda ("sonora://search") dicari dulu
+     * video aslinya. Hanya lagu yang masuk: rekomendasi yang berupa video diganti versi lagunya, dan yang
+     * terlalu pendek atau panjang dibuang. Kalau rekomendasi gagal, antrean diisi lagu-lagu artis yang sama
+     * supaya tidak kosong ([artistHint] = nama artis dari pemutar, dipakai kalau YouTube tidak memberi artisnya).
+     * Kosong hanya kalau semuanya gagal.
+     */
+    suspend fun fetchRelatedSongs(songUrl: String, limit: Int = 12, artistHint: String? = null): List<Song> =
         withContext(Dispatchers.IO) {
             runCatching {
                 val videoUrl = if (songUrl.startsWith("sonora://")) {
@@ -635,22 +735,83 @@ object MusicRepository {
                 if (videoUrl.isNullOrBlank()) return@runCatching emptyList<Song>()
 
                 ensureInit()
-                StreamInfo.getInfo(ServiceList.YouTube, videoUrl).relatedItems
-                    .filterIsInstance<StreamInfoItem>()
-                    .filter { it.duration in 60L..600L }
-                    .map { item ->
-                        Song(
-                            url = item.url,
-                            title = item.name,
-                            artist = (item.uploaderName ?: "").removeSuffix(" - Topic").ifBlank { "Unknown artist" },
-                            thumbnailUrl = hdThumbnail(item.thumbnails.lastOrNull()?.url),
-                            durationSeconds = item.duration
-                        )
+                // Kalau rekomendasi gagal dimuat, nama artis dari pemutar ([artistHint]) tetap dipakai untuk mengisi antrean
+                val (infoArtist, firstItems) = runCatching { relatedItemsOf(videoUrl) }
+                    .getOrDefault("" to emptyList<StreamInfoItem>())
+                val sourceArtist = infoArtist.ifBlank { artistHint.orEmpty() }.trim()
+                val seedKeys = artistKeys(sourceArtist)
+
+                // Sekaligus: lagu lain dari artis yang sama, dan rekomendasi langsung (video diubah jadi versi lagunya)
+                val (seedPool, firstHop) = coroutineScope {
+                    val seedJob = async {
+                        if (sourceArtist.isBlank()) emptyList()
+                        else runCatching {
+                            val found = songSearch(sourceArtist)
+                                .filter { it.duration in 60L..600L && !videoTitleRegex.containsMatchIn(it.name) }
+                                .map { it.toSong() }
+                                .distinctBy { it.url }
+                            // Utamakan yang memang artis itu; kalau namanya tidak cocok sama sekali, pakai apa adanya
+                            found.filter { song -> artistKeys(song.artist).any { it in seedKeys } }.ifEmpty { found }
+                        }.getOrDefault(emptyList())
                     }
-                    .distinctBy { it.url }
-                    .take(limit)
+                    val hopJobs = firstItems.take(14).map { item -> async { toSongVersion(item) } }
+                    seedJob.await() to hopJobs.awaitAll().filterNotNull()
+                }
+
+                // Rekomendasi dari lagu-lagu terkait (artis berbeda-beda) untuk memperluas pilihan;
+                // di sini hanya yang sudah berupa lagu, supaya tidak menambah banyak pencarian
+                val seeds = firstHop.distinctBy { artistKeys(it.artist) }.shuffled().take(SEED_COUNT)
+                val secondHop = coroutineScope {
+                    seeds.map { seed ->
+                        async {
+                            runCatching {
+                                relatedItemsOf(seed.url).second.filter { isSongItem(it) }.map { it.toSong() }
+                            }.getOrDefault(emptyList())
+                        }
+                    }.awaitAll()
+                }.flatten()
+
+                val seenUrls = mutableSetOf(videoUrl)
+
+                // Sedikit lagu dari artis yang sama dengan yang diputar
+                val seedSongs = seedPool.filter { it.url !in seenUrls }.shuffled().take(SEED_ARTIST_SHARE)
+                seedSongs.forEach { seenUrls.add(it.url) }
+
+                // Sisanya dari artis lain; artis yang diputar sudah dapat jatahnya di atas
+                val relatedLimit = limit - seedSongs.size
+                val perArtist = HashMap<String, Int>()
+                seedKeys.forEach { perArtist[it] = MAX_PER_ARTIST }
+                val picked = mutableListOf<Song>()
+                fun tryAdd(song: Song) {
+                    if (picked.size >= relatedLimit || song.url in seenUrls) return
+                    val keys = artistKeys(song.artist)
+                    if (keys.isEmpty() || keys.any { (perArtist[it] ?: 0) >= MAX_PER_ARTIST }) return
+                    seenUrls.add(song.url)
+                    keys.forEach { perArtist[it] = (perArtist[it] ?: 0) + 1 }
+                    picked.add(song)
+                }
+
+                // Yang paling mirip (langsung dari lagu yang diputar) didahulukan, baru yang dari lagu-lagu terkait
+                firstHop.shuffled().forEach(::tryAdd)
+                secondHop.shuffled().forEach(::tryAdd)
+
+                if (picked.isEmpty()) {
+                    // Rekomendasi gagal: isi dengan lagu-lagu artis yang sama supaya tidak ada antrean kosong
+                    seedPool.filter { it.url != videoUrl }.shuffled().take(limit)
+                } else {
+                    (picked + seedSongs).shuffled()
+                }
             }.getOrDefault(emptyList())
         }
+
+    /** Paling banyak berapa lagu dari satu artis di antrean putar otomatis. */
+    private const val MAX_PER_ARTIST = 2
+
+    /** Dari berapa lagu terkait (artis berbeda) rekomendasi tambahan diambil. */
+    private const val SEED_COUNT = 4
+
+    /** Berapa lagu dari artis yang sama dengan yang diputar di antrean putar otomatis. */
+    private const val SEED_ARTIST_SHARE = 3
 
     /**
      * Cari lagu di YouTube Music dan kembalikan URL video hasil pertama.

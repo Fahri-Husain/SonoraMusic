@@ -13,6 +13,7 @@ import androidx.media3.common.SimpleBasePlayer
 import androidx.media3.common.SimpleBasePlayer.MediaItemData
 import androidx.media3.common.SimpleBasePlayer.State
 import androidx.media3.common.util.UnstableApi
+import com.fahrii.musicapp.data.MusicRepository
 import com.google.common.util.concurrent.Futures
 import com.google.common.util.concurrent.ListenableFuture
 
@@ -55,7 +56,7 @@ class QueuePlayer(
     private var resumeOnFocusGain = false
     private var ended = false
     private var error: PlaybackException? = null
-    private var retried = false
+    private var retryCount = 0
     private var autoTransitionPending = false
 
     // Volume akhir = userGain (fade Play/Pause) x duck (fokus) x faktor fade crossfade
@@ -140,8 +141,10 @@ class QueuePlayer(
         }
 
         override fun onPlayerError(e: PlaybackException) {
-            if (!retried) { // sekali: prepare() ulang meresolve URL stream baru
-                retried = true
+            if (retryCount < MAX_RETRY) {
+                retryCount++
+                // URL stream lama dibuang dulu, kalau tidak prepare() ulang memakai URL rusak yang sama dari cache
+                current?.player?.currentMediaItem?.mediaId?.let { MusicRepository.invalidateStream(it) }
                 current?.player?.prepare()
                 return
             }
@@ -231,7 +234,7 @@ class QueuePlayer(
         val entry = entries[newIndex]
         val t = precache.take(entry.uid) ?: factory.create(entry.item)
         current = t
-        ended = false; error = null; retried = false
+        ended = false; error = null; retryCount = 0
         fadeIn = 1f; fadeOut = 1f
         t.player.volume = effectiveVolume()
         if (positionMs > 0L) t.player.seekTo(positionMs)
@@ -280,7 +283,7 @@ class QueuePlayer(
         outgoing = out
         index = n
         current = incoming
-        ended = false; error = null; retried = false
+        ended = false; error = null; retryCount = 0
         fadeOut = 1f; fadeIn = 0f
         applyVolumes() // lagu baru senyap SEBELUM play
         incoming.player.addListener(trackListener)
@@ -353,7 +356,7 @@ class QueuePlayer(
 
     override fun handlePrepare(): ListenableFuture<*> {
         if (error != null) {
-            error = null; retried = false
+            error = null; retryCount = 0
             current?.player?.prepare()
         }
         return done()
@@ -456,6 +459,9 @@ class QueuePlayer(
 
     private companion object {
         const val DUCK_FACTOR = 0.2f
+
+        /** Berapa kali lagu dicoba ulang (dengan stream baru) sebelum error ditampilkan. */
+        const val MAX_RETRY = 2
 
         val AUDIO_ATTRIBUTES: AudioAttributes = AudioAttributes.Builder()
             .setContentType(C.AUDIO_CONTENT_TYPE_MUSIC)

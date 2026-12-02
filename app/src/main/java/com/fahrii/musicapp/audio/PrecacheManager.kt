@@ -5,6 +5,7 @@ import androidx.media3.common.MediaItem
 import androidx.media3.common.PlaybackException
 import androidx.media3.common.Player
 import androidx.media3.common.util.UnstableApi
+import com.fahrii.musicapp.data.MusicRepository
 
 /**
  * Menyiapkan SATU pemutar untuk lagu berikutnya (sudah prepare, belum play).
@@ -27,8 +28,11 @@ class PrecacheManager(private val factory: TrackPlayerFactory) {
         var attempts = 0
         val l = object : Player.Listener {
             override fun onPlayerError(error: PlaybackException) {
-                // prepare() ulang membuka stream lagi, jadi URL di-resolve ulang oleh ResolvingDataSource
-                if (attempts++ < MAX_RETRY) t.player.prepare()
+                // URL lama dibuang dari cache dulu, lalu prepare() ulang meresolve stream baru
+                if (attempts++ < MAX_RETRY) {
+                    t.player.currentMediaItem?.mediaId?.let { MusicRepository.invalidateStream(it) }
+                    t.player.prepare()
+                }
             }
         }
         t.player.addListener(l)

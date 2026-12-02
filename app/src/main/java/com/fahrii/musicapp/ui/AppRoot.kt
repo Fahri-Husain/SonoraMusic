@@ -280,7 +280,14 @@ private fun AppRootContent(
                                     isPlaying = playerState.isPlaying,
                                     onSongClick = { songs, index ->
                                         val q = searchViewModel.state.value.query.trim()
-                                        playerViewModel.playQueue(songs, index, if (q.isNotEmpty()) "Pencarian \"$q\"" else "Pencarian")
+                                        // Hanya lagu yang diklik yang masuk antrean. Lagu setelahnya diambil otomatis
+                                        // dari lagu yang mirip (rekomendasi YouTube), bukan mengikuti urutan hasil pencarian.
+                                        songs.getOrNull(index)?.let { song ->
+                                            playerViewModel.playQueue(
+                                                listOf(song), 0,
+                                                if (q.isNotEmpty()) "Pencarian \"$q\"" else "Pencarian"
+                                            )
+                                        }
                                     },
                                     onArtistClick = { name -> navController.navigate("artist/${Uri.encode(name)}") },
                                     onAlbumClick = ::openAlbum
