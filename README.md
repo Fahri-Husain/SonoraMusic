@@ -40,24 +40,11 @@ Pasang di Android 8.0 (API 26) ke atas. Kalau diminta, izinkan *Install dari sum
 
 ## Screenshot
 
-<!-- TODO: ganti dengan screenshot terbaru (UI Outfit, tema terang, tiga tampilan pemutar). Yang di bawah ini masih UI lama. -->
-
 <p align="center">
-  <img src="docs/screenshots/01-beranda.png" width="200" alt="Beranda">
-  <img src="docs/screenshots/02-sedang-diputar.png" width="200" alt="Sedang diputar">
-  <img src="docs/screenshots/03-lirik.png" width="200" alt="Lirik">
-  <img src="docs/screenshots/04-kartu-lirik.png" width="200" alt="Kartu lirik">
-</p>
-<p align="center">
-  <img src="docs/screenshots/05-koleksi.png" width="200" alt="Koleksi">
-  <img src="docs/screenshots/06-replay.png" width="200" alt="Replay">
-  <img src="docs/screenshots/07-pengaturan.png" width="200" alt="Pengaturan">
-  <img src="docs/screenshots/08-playlist.png" width="200" alt="Playlist">
-</p>
-<p align="center">
-  <img src="docs/screenshots/09-artis.png" width="200" alt="Halaman artis">
-  <img src="docs/screenshots/10-pencarian.png" width="200" alt="Pencarian">
-  <img src="docs/screenshots/11-import-playlist.png" width="200" alt="Import playlist">
+<a href="docs/screenshots/01-beranda.png"><img src="docs/screenshots/01-beranda.png" width="24%" alt="Beranda"></a>
+<a href="docs/screenshots/02-pencarian.png"><img src="docs/screenshots/02-pencarian.png" width="24%" alt="Pencarian"></a>
+<a href="docs/screenshots/03-koleksi.png"><img src="docs/screenshots/03-koleksi.png" width="24%" alt="Koleksi"></a>
+<a href="docs/screenshots/04-replay.png"><img src="docs/screenshots/04-replay.png" width="24%" alt="Replay"></a>
 </p>
 
 ## Tampilan pemutar
