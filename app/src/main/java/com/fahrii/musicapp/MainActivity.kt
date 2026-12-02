@@ -14,6 +14,7 @@ import androidx.activity.result.contract.ActivityResultContracts
 import androidx.activity.viewModels
 import androidx.compose.foundation.isSystemInDarkTheme
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.ui.graphics.Color
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
@@ -70,6 +71,7 @@ class MainActivity : ComponentActivity() {
                 Configuration.UI_MODE_NIGHT_YES
         val initialDark = initialSettings.themeMode.value.resolveDark(systemDarkNow)
         Sonora.isDark = initialDark
+        Sonora.customAccent = initialSettings.accentColor.value?.let { Color(0xFF000000.toInt() or it) }
         applyEdgeToEdge(initialDark)
         requestNotificationPermissionIfNeeded()
         // Muat nama artis kolaborasi dari file sebelum layar pertama tampil, supaya tidak ada delay
@@ -98,6 +100,8 @@ class MainActivity : ComponentActivity() {
             val dark = themeMode.resolveDark(isSystemInDarkTheme())
             // Diatur sebelum layar di bawahnya digambar, jadi semua Sonora.* langsung memakai tema baru
             Sonora.isDark = dark
+            val accentRgb by settings.accentColor.collectAsState()
+            Sonora.customAccent = accentRgb?.let { Color(0xFF000000.toInt() or it) }
             DisposableEffect(dark) {
                 applyEdgeToEdge(dark)
                 onDispose { }

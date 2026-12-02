@@ -52,6 +52,15 @@ object SettingsIcons {
     val Blur: ImageVector by lazy { line("Blur", circle(12f, 12f, 3f), dashedCircle(12f, 12f, 8f, 10)) }
 
     /** Bulan sabit: Timer tidur. */
+    /** Palet warna: Warna accent. */
+    val Palette: ImageVector by lazy {
+        line(
+            "Palette",
+            "M12 3a9 9 0 1 0 0 18c1.1 0 1.8-.9 1.5-1.9-.3-1 .4-2.1 1.5-2.1H17a4 4 0 0 0 4-4c0-5-4-10-9-10z",
+            circle(7.5f, 11f, 1f), circle(10.5f, 7.5f, 1f), circle(15f, 7.5f, 1f)
+        )
+    }
+
     val Moon: ImageVector by lazy { line("Moon", "M20 14.5A8 8 0 0 1 9.5 4 8 8 0 1 0 20 14.5z") }
 
     /** Denyut: AutoMix. */

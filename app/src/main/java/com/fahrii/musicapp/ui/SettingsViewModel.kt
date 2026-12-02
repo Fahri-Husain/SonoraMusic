@@ -44,6 +44,7 @@ class SettingsViewModel(app: Application) : AndroidViewModel(app) {
     val albumTheme: StateFlow<Boolean> = repo.albumTheme
     val playerUiStyle: StateFlow<PlayerUiStyle> = repo.playerUiStyle
     val themeMode: StateFlow<ThemeMode> = repo.themeMode
+    val accentColor: StateFlow<Int?> = repo.accentColor
     val lyricsFontSize: StateFlow<LyricsFontSize> = repo.lyricsFontSize
     val lyricsBlur: StateFlow<Boolean> = repo.lyricsBlur
     val sleepTimerEndAt: StateFlow<Long> = repo.sleepTimerEndAt
@@ -97,6 +98,8 @@ class SettingsViewModel(app: Application) : AndroidViewModel(app) {
     fun setPlayerUiStyle(style: PlayerUiStyle) = repo.setPlayerUiStyle(style)
 
     fun setThemeMode(mode: ThemeMode) = repo.setThemeMode(mode)
+
+    fun setAccentColor(rgb: Int?) = repo.setAccentColor(rgb)
 
     fun setLyricsFontSize(size: LyricsFontSize) = repo.setLyricsFontSize(size)
 

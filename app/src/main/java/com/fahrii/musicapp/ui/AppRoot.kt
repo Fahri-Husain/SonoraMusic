@@ -521,6 +521,7 @@ private fun AppRootContent(
                             val albumTheme by settingsViewModel.albumTheme.collectAsState()
                             val playerUiStyle by settingsViewModel.playerUiStyle.collectAsState()
                             val themeMode by settingsViewModel.themeMode.collectAsState()
+                            val accentColor by settingsViewModel.accentColor.collectAsState()
                             val lyricsFontSize by settingsViewModel.lyricsFontSize.collectAsState()
                             val lyricsBlur by settingsViewModel.lyricsBlur.collectAsState()
                             val sleepTimerEndAt by settingsViewModel.sleepTimerEndAt.collectAsState()
@@ -555,6 +556,8 @@ private fun AppRootContent(
                                     onAlbumThemeChange = settingsViewModel::setAlbumTheme,
                                     themeMode = themeMode,
                                     onThemeModeChange = settingsViewModel::setThemeMode,
+                                    accentColor = accentColor,
+                                    onAccentColorChange = settingsViewModel::setAccentColor,
                                     playerUiStyle = playerUiStyle,
                                     onPlayerUiStyleChange = settingsViewModel::setPlayerUiStyle,
                                     lyricsFontSize = lyricsFontSize,
@@ -777,9 +780,12 @@ private fun AppRootContent(
                             SettingsRepository.getInstance(playerContext.applicationContext).playerUiStyle
                         }.collectAsState()
                         val lightDisc = playerStyle == com.fahrii.musicapp.data.PlayerUiStyle.OPTION_2 && !Sonora.isDark
-                        AlwaysDark(
-                            background = if (lightDisc) androidx.compose.ui.graphics.Color(0xFFEEEEEF) else Sonora.DarkBackground
-                        ) {
+                        val playerBackground =
+                            if (lightDisc) Sonora.PlayerLightBottom else Sonora.DarkBackground
+                        // Latar TIDAK dipasang di AlwaysDark: dia tidak ikut bergeser, jadi saat pemutar
+                        // di-swipe turun layar di belakangnya tertutup. Latar dipasang lewat modifier
+                        // NowPlayingScreen (setelah graphicsLayer-nya), supaya ikut turun bersama kontennya.
+                        AlwaysDark(background = androidx.compose.ui.graphics.Color.Transparent) {
                             NowPlayingScreen(
                                 viewModel = playerViewModel,
                                 libraryViewModel = libraryViewModel,
@@ -791,6 +797,7 @@ private fun AppRootContent(
                                 },
                                 modifier = Modifier
                                     .pointerInput(Unit) {}
+                                    .background(playerBackground)
                                     .navigationBarsPadding()
                             )
                         }

@@ -39,7 +39,7 @@ internal fun PlayerUiMockup(
     modifier: Modifier = Modifier
 ) {
     val shape = RoundedCornerShape(18.dp)
-    val borderColor = if (selected) Color(0xFF9CAF88) else Color.White.copy(alpha = 0.12f)
+    val borderColor = if (selected) Sonora.AccentFill else Color.White.copy(alpha = 0.12f)
     Canvas(
         modifier = modifier
             .size(width = MOCK_W.dp, height = MOCK_H.dp)
@@ -151,13 +151,14 @@ private fun DrawScope.drawStackedDiscMock() {
     val dark = Sonora.isDark
     val ink = if (dark) Color.White else Color.Black
     val bg = if (dark) Color(0xFF060606) else Color.White
-    val track = if (dark) Color(0xFFA3BE9C) else Color.Black
+    val track = Sonora.AccentFill
+    val column = if (dark) track else Color.White // kolom di belakang cakram: putih transparan di mode terang
     if (dark) {
         drawRect(bg)
     } else {
         drawRect(
             Brush.verticalGradient(
-                listOf(Color(0xFFD5D5D8), Color(0xFFEEEEEF)),
+                listOf(Sonora.PlayerLightTop, Sonora.PlayerLightBottom),
                 startY = 0f,
                 endY = MOCK_H
             )
@@ -179,7 +180,7 @@ private fun DrawScope.drawStackedDiscMock() {
     // kotak abunya tidak kelihatan.
     drawRect(
         Brush.verticalGradient(
-            listOf(track.copy(alpha = if (dark) 0.18f else 0.16f), track.copy(alpha = if (dark) 0.32f else 0.30f)),
+            listOf(column.copy(alpha = if (dark) 0.18f else 0.35f), column.copy(alpha = if (dark) 0.32f else 0.55f)),
             startY = c3,
             endY = cy
         ),
@@ -204,7 +205,7 @@ private fun DrawScope.drawStackedDiscMock() {
     // Bayangan sage lembut (glow) di sekeliling cakram utama
     drawCircle(
         Brush.radialGradient(
-            0.8f to (if (dark) Color(0xFFA3BE9C).copy(alpha = 0.28f) else Color.White.copy(alpha = 0.9f)),
+            0.8f to (if (dark) Sonora.accentFor(dark = true).copy(alpha = 0.28f) else Color.White.copy(alpha = 0.9f)),
             1f to Color.Transparent,
             center = Offset(64f, cy),
             radius = r * 1.15f
@@ -224,7 +225,7 @@ private fun DrawScope.drawStackedDiscMock() {
     val arcTopLeft = Offset(64f - arcRadius, cy - arcRadius)
     val arcSize = Size(arcRadius * 2, arcRadius * 2)
     drawArc(
-        track.copy(alpha = if (dark) 0.5f else 0.28f), startAngle = 0f, sweepAngle = 180f, useCenter = false,
+        track.copy(alpha = if (dark) 0.5f else 0.7f), startAngle = 0f, sweepAngle = 180f, useCenter = false,
         topLeft = arcTopLeft, size = arcSize, style = Stroke(width = 2f, cap = StrokeCap.Round)
     )
     drawArc(

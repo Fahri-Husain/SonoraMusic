@@ -8,8 +8,12 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.lerp
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
+import kotlin.math.abs
+import kotlin.math.max
+import kotlin.math.min
 
 /**
  * Warna dasar app. Semua warna di sini mengikuti tema aktif ([isDark]), jadi layar yang memakai
@@ -47,7 +51,73 @@ object Sonora {
     val SurfaceHigh: Color get() = if (isDark) DarkSurfaceHigh else LightSurfaceHigh
     val Border: Color get() = if (isDark) DarkBorder else LightBorder
     val TextSecondary: Color get() = if (isDark) DarkTextSecondary else LightTextSecondary
-    val Accent: Color get() = if (isDark) DarkAccent else LightAccent
+    /**
+     * Warna accent pilihan user (RGB opak), atau null untuk hijau sage bawaan. State Compose, jadi
+     * mengubahnya langsung menggambar ulang semua yang membaca [Accent] / [AccentFill].
+     */
+    var customAccent: Color? by mutableStateOf(null)
+
+    /** Accent untuk teks/ikon/garis: bawaan sage, atau warna pilihan yang disesuaikan dengan tema. */
+    val Accent: Color get() = accentFor(isDark)
+
+    /** Accent untuk isian (track toggle, pil terpilih, sorotan). Bawaan sage `9CAF88` di kedua tema. */
+    val AccentFill: Color get() = customAccent?.let { toneForTheme(it, isDark) } ?: Color(0xFF9CAF88)
+
+    /** Gradasi latar pemutar di light mode: accent dicampur putih (atas lebih berwarna, bawah hampir putih). */
+    val PlayerLightTop: Color get() = lerp(AccentFill, Color.White, 0.60f)
+    val PlayerLightBottom: Color get() = lerp(AccentFill, Color.White, 0.88f)
+
+    /** Accent untuk tema tertentu, dipakai layar yang selalu gelap (mis. pemutar) walau app terang. */
+    fun accentFor(dark: Boolean): Color =
+        customAccent?.let { toneForTheme(it, dark) } ?: if (dark) DarkAccent else LightAccent
+
+    /**
+     * Warna konten (teks/bulatan) di atas [AccentFill]. Tanpa accent pilihan memakai [default]
+     * supaya tampilan bawaan tidak berubah; dengan accent pilihan dihitung dari kecerahannya.
+     */
+    fun onAccentFill(default: Color): Color {
+        val c = customAccent?.let { toneForTheme(it, isDark) } ?: return default
+        return if (c.luminance() > 0.5f) Color(0xFF151517) else Color.White
+    }
+
+    /** Light mode: digelapkan sedikit. Dark mode: diterangkan sedikit. Supaya terbaca di kedua latar. */
+    private fun toneForTheme(base: Color, dark: Boolean): Color {
+        val (h, sat, l) = rgbToHsl(base)
+        val tuned = if (dark) max(l + (1f - l) * 0.18f, 0.58f) else min(l * 0.82f, 0.55f)
+        return hslToColor(h, sat, tuned)
+    }
+
+    private fun Color.luminance(): Float = 0.2126f * red + 0.7152f * green + 0.0722f * blue
+
+    private fun rgbToHsl(c: Color): Triple<Float, Float, Float> {
+        val mx = max(c.red, max(c.green, c.blue))
+        val mn = min(c.red, min(c.green, c.blue))
+        val l = (mx + mn) / 2f
+        val d = mx - mn
+        if (d == 0f) return Triple(0f, 0f, l)
+        val s = d / (1f - abs(2f * l - 1f))
+        val h = when (mx) {
+            c.red -> ((c.green - c.blue) / d).let { if (it < 0f) it + 6f else it }
+            c.green -> (c.blue - c.red) / d + 2f
+            else -> (c.red - c.green) / d + 4f
+        } * 60f
+        return Triple(h, s, l)
+    }
+
+    private fun hslToColor(h: Float, s: Float, l: Float): Color {
+        val c = (1f - abs(2f * l - 1f)) * s
+        val x = c * (1f - abs((h / 60f) % 2f - 1f))
+        val m = l - c / 2f
+        val (r, g, b) = when {
+            h < 60f -> Triple(c, x, 0f)
+            h < 120f -> Triple(x, c, 0f)
+            h < 180f -> Triple(0f, c, x)
+            h < 240f -> Triple(0f, x, c)
+            h < 300f -> Triple(x, 0f, c)
+            else -> Triple(c, 0f, x)
+        }
+        return Color(r + m, g + m, b + m)
+    }
 
     /** Teks dan ikon utama di atas [Background] (putih di gelap, hampir hitam di terang). */
     val Ink: Color get() = if (isDark) Color.White else Color(0xFF151517)

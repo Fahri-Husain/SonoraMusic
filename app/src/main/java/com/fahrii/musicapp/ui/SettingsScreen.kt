@@ -75,8 +75,14 @@ import androidx.compose.ui.draw.drawBehind
 import androidx.compose.ui.geometry.CornerRadius
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
+import androidx.compose.foundation.text.KeyboardOptions
+import androidx.compose.material3.TextField
+import androidx.compose.material3.TextFieldDefaults
+import androidx.compose.ui.text.input.KeyboardCapitalization
+import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.lerp
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.layout.boundsInRoot
@@ -115,7 +121,6 @@ import androidx.compose.ui.draw.rotate
 import com.fahrii.musicapp.data.PlayerUiStyle
 import com.fahrii.musicapp.data.ThemeMode
 import androidx.compose.ui.draw.alpha
-import androidx.compose.ui.graphics.lerp
 
 /** Data yang bisa dihapus dari halaman Pengaturan; menentukan teks dialog konfirmasinya. */
 private enum class ClearTarget(
@@ -192,6 +197,8 @@ fun SettingsScreen(
     onAlbumThemeChange: (Boolean) -> Unit,
     themeMode: ThemeMode,
     onThemeModeChange: (ThemeMode) -> Unit,
+    accentColor: Int?,
+    onAccentColorChange: (Int?) -> Unit,
     playerUiStyle: PlayerUiStyle,
     onPlayerUiStyleChange: (PlayerUiStyle) -> Unit,
     lyricsFontSize: LyricsFontSize,
@@ -389,6 +396,35 @@ fun SettingsScreen(
                                 )
                             }
                         )
+                        SettingsDivider()
+                        var accentDialog by remember { mutableStateOf(false) }
+                        SettingsItem(
+                            icon = SettingsIcons.Palette,
+                            title = "Warna accent",
+                            singleLine = true,
+                            onClick = { accentDialog = true },
+                            trailing = {
+                                Row(verticalAlignment = Alignment.CenterVertically) {
+                                    Text(
+                                        text = accentColor?.let { "#%06X".format(it) } ?: "Bawaan",
+                                        fontSize = 13.sp,
+                                        color = Sonora.TextSecondary
+                                    )
+                                    Spacer(Modifier.width(8.dp))
+                                    Box(Modifier.size(18.dp).clip(CircleShape).background(Sonora.AccentFill))
+                                }
+                            }
+                        )
+                        if (accentDialog) {
+                            AccentColorDialog(
+                                current = accentColor,
+                                onDismiss = { accentDialog = false },
+                                onConfirm = {
+                                    onAccentColorChange(it)
+                                    accentDialog = false
+                                }
+                            )
+                        }
                         SettingsDivider()
                         var styleListOpen by remember { mutableStateOf(false) }
                         var expandedStyle by remember { mutableStateOf<PlayerUiStyle?>(null) }
@@ -893,7 +929,7 @@ private val Danger: Color get() = if (Sonora.isDark) Color(0xFFEE8A98) else Colo
 private val ChevronColor: Color get() = if (Sonora.isDark) Color(0xFF55555C) else Color(0xFFA0A0A6)
 private val Ink: Color get() = if (Sonora.isDark) Color(0xFFF2F2F4) else Color(0xFF151517)
 private val ControlOffTrack: Color get() = if (Sonora.isDark) Color(0xFF2E2E33) else Color(0xFFD5D5D9)
-private val SwitchOnTrack = Color(0xFF9CAF88) // hijau sage
+private val SwitchOnTrack: Color get() = Sonora.AccentFill // hijau sage bawaan, atau warna pilihan user
 private val SliderTick: Color get() = if (Sonora.isDark) Color(0xFF5A5A62) else Color(0xFFB5B5BA)
 private val SegmentedBackground: Color get() = if (Sonora.isDark) Color(0xFF222226) else Color(0xFFE2E2DF)
 
@@ -1101,6 +1137,102 @@ private fun CrossfadeSlider(value: Int, onValueChange: (Int) -> Unit, modifier: 
     }
 }
 
+/** Pilihan warna cepat untuk dialog accent (RGB 0xRRGGBB), dua baris lima bulatan. */
+private val AccentPresets = listOf(
+    0x8FC8E6, 0x4C7DF0, 0xA06FD0, 0xEF6C9B, 0xEF5350,
+    0xF5A142, 0xFFC928, 0x66BB6A, 0x26A69A, 0xBDBDBD
+)
+
+/**
+ * Dialog pemilih warna accent: bulatan preset dan kolom HEX. Warna yang dipilih disesuaikan
+ * otomatis per tema (digelapkan di mode terang, diterangkan di mode gelap), jadi di sini yang
+ * disimpan hanya warna dasarnya. "Bawaan" mengembalikan hijau sage.
+ */
+@Composable
+private fun AccentColorDialog(
+    current: Int?,
+    onDismiss: () -> Unit,
+    onConfirm: (Int?) -> Unit
+) {
+    var hex by remember { mutableStateOf(current?.let { "%06X".format(it) } ?: "9CAF88") }
+    val parsed = hex.takeIf { it.length == 6 }?.toIntOrNull(16)
+
+    AlertDialog(
+        onDismissRequest = onDismiss,
+        containerColor = Sonora.SurfaceHigh,
+        shape = RoundedCornerShape(28.dp),
+        title = { Text("Warna kustom", fontWeight = FontWeight.SemiBold, color = Sonora.Ink) },
+        text = {
+            Column {
+                Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                    AccentPresets.chunked(5).forEach { rowColors ->
+                        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                            rowColors.forEach { rgb ->
+                                Box(
+                                    modifier = Modifier
+                                        .size(36.dp)
+                                        .clip(CircleShape)
+                                        .background(Color(0xFF000000.toInt() or rgb))
+                                        .then(
+                                            if (parsed == rgb) Modifier.border(3.dp, Sonora.Ink, CircleShape)
+                                            else Modifier
+                                        )
+                                        .selectable(
+                                            selected = parsed == rgb,
+                                            role = Role.RadioButton,
+                                            onClick = { hex = "%06X".format(rgb) }
+                                        )
+                                )
+                            }
+                        }
+                    }
+                }
+                Spacer(Modifier.height(20.dp))
+                TextField(
+                    value = hex,
+                    onValueChange = { v ->
+                        hex = v.uppercase().filter { it in '0'..'9' || it in 'A'..'F' }.take(6)
+                    },
+                    label = { Text("HEX") },
+                    prefix = { Text("#", fontSize = 20.sp) },
+                    singleLine = true,
+                    keyboardOptions = KeyboardOptions(
+                        capitalization = KeyboardCapitalization.Characters,
+                        keyboardType = KeyboardType.Ascii
+                    ),
+                    colors = TextFieldDefaults.colors(
+                        focusedContainerColor = Sonora.Ink.copy(alpha = 0.05f),
+                        unfocusedContainerColor = Sonora.Ink.copy(alpha = 0.05f),
+                        focusedIndicatorColor = Sonora.Ink,
+                        unfocusedIndicatorColor = Sonora.Ink.copy(alpha = 0.6f),
+                        focusedTextColor = Sonora.Ink,
+                        unfocusedTextColor = Sonora.Ink,
+                        focusedLabelColor = Sonora.TextSecondary,
+                        unfocusedLabelColor = Sonora.TextSecondary,
+                        focusedPrefixColor = Sonora.Ink,
+                        unfocusedPrefixColor = Sonora.Ink,
+                        cursorColor = Sonora.Ink
+                    ),
+                    modifier = Modifier.fillMaxWidth()
+                )
+            }
+        },
+        confirmButton = {
+            TextButton(enabled = parsed != null, onClick = { onConfirm(parsed) }) {
+                Text("Ubah", color = Sonora.Ink.copy(alpha = if (parsed != null) 1f else 0.38f))
+            }
+        },
+        dismissButton = {
+            Row {
+                if (current != null) {
+                    TextButton(onClick = { onConfirm(null) }) { Text("Bawaan", color = Sonora.Ink) }
+                }
+                TextButton(onClick = onDismiss) { Text("Batalkan", color = Sonora.Ink) }
+            }
+        }
+    )
+}
+
 /**
  * Saklar pil 46x28: mati = jalur abu gelap dengan bulatan putih, nyala = jalur putih dengan bulatan
  * gelap. Area ketuknya diperluas ke ukuran minimal sentuhan tanpa mengubah tampilan.
@@ -1112,9 +1244,12 @@ internal fun SonoraSwitch(
     label: String,
     modifier: Modifier = Modifier
 ) {
+    // Yang dianimasikan hanya status checked (0..1). Warna di-lerp saat digambar, jadi saat tema
+    // berganti, warna off yang bergantung tema langsung ikut tanpa animasi (tidak "ngedip").
     val checkedFraction by animateFloatAsState(if (checked) 1f else 0f, tween(200), label = "switchChecked")
     val track = lerp(ControlOffTrack, SwitchOnTrack, checkedFraction)
-    val thumbOn = if (Sonora.isDark) Sonora.DarkBackground else Color.White
+    // Thumb saat nyala: selalu putih di light mode; di dark mode gelap (menyesuaikan kecerahan accent)
+    val thumbOn = if (Sonora.isDark) Sonora.onAccentFill(Sonora.DarkBackground) else Color.White
     val thumb = lerp(SwitchOnTrack, thumbOn, checkedFraction)
     val thumbSize by animateDpAsState(
         targetValue = if (checked) 22.dp else 16.dp,
@@ -1221,7 +1356,7 @@ private fun <T> SegmentedControl(
                     tween(150),
                     label = "segmentText"
                 )
-                val textColor = lerp(Sonora.TextSecondary, Sonora.DarkBackground, selectedFraction)
+                val textColor = lerp(Sonora.TextSecondary, Sonora.onAccentFill(Sonora.DarkBackground), selectedFraction)
                 Text(
                     text = label(option),
                     fontSize = 11.sp,

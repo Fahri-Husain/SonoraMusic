@@ -12,6 +12,9 @@ import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.ui.graphics.lerp
+import androidx.compose.runtime.State
+import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Brush
@@ -49,6 +52,36 @@ fun rememberCrossfadeTrackColor(active: Boolean, rest: Color = Color.White): Col
     return color
 }
 
+/**
+ * Versi hemat dari [rememberCrossfadeTrackColor]: mengembalikan fungsi yang dibaca di fase GAMBAR
+ * (mis. di dalam Canvas), jadi putaran warna pelangi tidak membuat layar induk recompose tiap frame.
+ * Animasi putarnya hanya hidup selama [active] (dan selama peralihan 300 ms kembali ke [rest]).
+ */
+@Composable
+fun rememberCrossfadeTrackColorProvider(active: Boolean, rest: Color): () -> Color {
+    val blend = animateFloatAsState(
+        targetValue = if (active) 1f else 0f,
+        animationSpec = tween(300),
+        label = "crossfadeBlend"
+    )
+    val running = active || blend.value > 0f
+    val hue: State<Float>? = if (running) {
+        rememberInfiniteTransition(label = "crossfadeRainbowLazy").animateFloat(
+            initialValue = 0f,
+            targetValue = 360f,
+            animationSpec = infiniteRepeatable(
+                animation = tween(RAINBOW_CYCLE_MS, easing = LinearEasing),
+                repeatMode = RepeatMode.Restart
+            ),
+            label = "rainbowHueLazy"
+        )
+    } else null
+    return {
+        val b = blend.value
+        if (b <= 0f) rest else lerp(rest, Color.hsv(hue?.value ?: 0f, 1f, 1f), b)
+    }
+}
+
 @Composable
 private fun rainbowColor(): Color {
     val transition = rememberInfiniteTransition(label = "crossfadeRainbow")
@@ -75,7 +108,9 @@ fun CrossfadingLabel(
     visible: Boolean,
     style: TextStyle,
     baseColor: Color,
-    modifier: Modifier = Modifier
+    modifier: Modifier = Modifier,
+    /** Warna puncak kilau. Putih untuk latar gelap; di latar terang pakai warna gelap supaya terlihat. */
+    highlight: Color = Color.White
 ) {
     AnimatedVisibility(
         visible = visible,
@@ -103,7 +138,7 @@ fun CrossfadingLabel(
                     0f to baseColor.copy(alpha = 0.45f),
                     // Puncak kilau putih murni: warna dasar biasanya abu-abu, dan kilau abu-abu
                     // tidak terlihat sebagai kilau sama sekali.
-                    0.5f to Color.White,
+                    0.5f to highlight,
                     1f to baseColor.copy(alpha = 0.45f),
                     startX = head,
                     endX = head + SHIMMER_SPAN_PX,

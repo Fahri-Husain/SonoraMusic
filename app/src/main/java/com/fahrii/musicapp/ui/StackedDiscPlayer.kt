@@ -3,6 +3,7 @@ package com.fahrii.musicapp.ui
 import androidx.activity.compose.BackHandler
 import androidx.compose.animation.AnimatedContent
 import androidx.compose.animation.Crossfade
+import androidx.compose.animation.animateContentSize
 import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.FastOutSlowInEasing
 import androidx.compose.animation.core.LinearEasing
@@ -51,6 +52,7 @@ import androidx.compose.material3.Icon
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.key
@@ -86,12 +88,14 @@ import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.compose.ui.zIndex
 import androidx.compose.ui.util.lerp
 import coil.compose.AsyncImage
+import com.fahrii.musicapp.CrossfadeState
 import com.fahrii.musicapp.data.ChartRepository
 import com.fahrii.musicapp.data.LyricLine
 import com.fahrii.musicapp.data.MusicRepository
@@ -122,20 +126,22 @@ import kotlin.math.sin
  * [NowPlayingScreen], supaya perilakunya sama dengan gaya Default.
  */
 
-// Warna gaya ini mengikuti tema: gelap = latar sama dengan beranda, ikon putih, garis belakang cakram sage;
-// terang = tampilan awal (latar abu terang, ikon hampir hitam, garis belakang cakram abu). Sama dengan
+// Warna gaya ini mengikuti tema: gelap = latar sama dengan beranda, ikon putih, garis belakang cakram accent;
+// terang = latar gradasi accent yang dipucatkan, ikon hampir hitam, garis belakang cakram accent (lebih gelap). Sama dengan
 // pratinjau di Pengaturan. Getter (bukan nilai tetap) supaya ikut berganti saat tema diubah.
 private val DiscDark: Boolean get() = Sonora.isDark
 private val DiscBg: Brush
     get() = if (DiscDark) Brush.verticalGradient(listOf(Sonora.DarkBackground, Sonora.DarkBackground))
-    else Brush.verticalGradient(listOf(Color(0xFFD5D5D8), Color(0xFFEEEEEF)))
+    else Brush.verticalGradient(listOf(Sonora.PlayerLightTop, Sonora.PlayerLightBottom))
 private val DiscInk: Color get() = if (DiscDark) Color.White else Color(0xFF151517) // ikon dan teks
 private val DiscOnInk: Color get() = if (DiscDark) Sonora.DarkBackground else Color.White // isi di atas elemen DiscInk
-private val DiscTrack: Color get() = if (DiscDark) Sonora.DarkAccent else Color(0xFF151517) // kolom dan jalur busur
-private val DiscColumnAlphaTop: Float get() = if (DiscDark) 0.18f else 0.16f
-private val DiscColumnAlphaBottom: Float get() = if (DiscDark) 0.32f else 0.30f
-private val DiscTrackAlpha: Float get() = if (DiscDark) 0.5f else 0.28f
-private val DiscGlow: Color get() = if (DiscDark) Sonora.DarkAccent else Color.White
+private val DiscTrack: Color get() = Sonora.AccentFill // kolom dan jalur busur: warna yang sama dengan toggle dan navbar
+// Kolom di belakang cakram: accent di mode gelap, putih transparan di mode terang (jalur busur tetap accent)
+private val DiscColumn: Color get() = if (DiscDark) Sonora.AccentFill else Color.White
+private val DiscColumnAlphaTop: Float get() = if (DiscDark) 0.18f else 0.35f
+private val DiscColumnAlphaBottom: Float get() = if (DiscDark) 0.32f else 0.55f
+private val DiscTrackAlpha: Float get() = if (DiscDark) 0.5f else 0.7f
+private val DiscGlow: Color get() = if (DiscDark) Sonora.accentFor(dark = true) else Color.White
 private val DiscGlowAlpha: Float get() = if (DiscDark) 0.28f else 0.9f
 private val DiscEdge: Color get() = if (DiscDark) Color.White.copy(alpha = 0.14f) else Color.Black.copy(alpha = 0.08f)
 private val DiscFallback = Color(0xFF2B2B2E)
@@ -309,6 +315,12 @@ internal fun StackedDiscBody(
     var queueOpen by remember { mutableStateOf(false) }
     val queueProgress = remember { Animatable(0f) }
     val queueVisible by remember { derivedStateOf { queueProgress.value > 0f } }
+    // Tanda crossfade seperti UI default: busur progres berwarna pelangi dan label "Crossfading" di dekat waktu
+    val isCrossfading by CrossfadeState.isCrossfading.collectAsState()
+    val isCrossfadePreparing by CrossfadeState.isPreparing.collectAsState()
+    val showCrossfadeLabel = isCrossfading || isCrossfadePreparing
+    val arcProgressColor = rememberCrossfadeTrackColorProvider(active = isCrossfading, rest = DiscInk)
+
     fun setQueueOpen(open: Boolean) {
         queueOpen = open
         scope.launch {
@@ -628,15 +640,16 @@ internal fun StackedDiscBody(
                             val bottomFadeStart = cy - radiusPx * 0.4f
                             val bottom = cy + radiusPx * 0.4f
                             val total = bottom - top
+                            val columnBrush = Brush.verticalGradient(
+                                0f to DiscColumn.copy(alpha = 0f),
+                                ((topFadeEnd - top) / total) to DiscColumn.copy(alpha = DiscColumnAlphaTop),
+                                ((bottomFadeStart - top) / total) to DiscColumn.copy(alpha = DiscColumnAlphaBottom),
+                                1f to DiscColumn.copy(alpha = 0f),
+                                startY = top,
+                                endY = bottom
+                            )
                             drawRect(
-                                brush = Brush.verticalGradient(
-                                    0f to DiscTrack.copy(alpha = 0f),
-                                    ((topFadeEnd - top) / total) to DiscTrack.copy(alpha = DiscColumnAlphaTop),
-                                    ((bottomFadeStart - top) / total) to DiscTrack.copy(alpha = DiscColumnAlphaBottom),
-                                    1f to DiscTrack.copy(alpha = 0f),
-                                    startY = top,
-                                    endY = bottom
-                                ),
+                                brush = columnBrush,
                                 topLeft = Offset((size.width - colW) / 2f, top),
                                 size = Size(colW, total)
                             )
@@ -719,8 +732,10 @@ internal fun StackedDiscBody(
                             style = Stroke(width = strokeW, cap = StrokeCap.Round)
                         )
                         val knobAngle = ARC_END_DEG - sweepTotal * p
+                        // Dibaca di fase gambar: saat crossfade berputar pelangi tanpa recompose layar
+                        val progressColor = arcProgressColor()
                         drawArc(
-                            color = DiscInk.copy(alpha = 0.85f * fade),
+                            color = progressColor.copy(alpha = 0.85f * fade),
                             startAngle = knobAngle,
                             sweepAngle = ARC_END_DEG - knobAngle,
                             useCenter = false,
@@ -730,7 +745,7 @@ internal fun StackedDiscBody(
                         )
                         val rad = Math.toRadians(knobAngle.toDouble())
                         val knob = Offset(c.x + r * cos(rad).toFloat(), c.y + r * sin(rad).toFloat())
-                        drawCircle(DiscInk.copy(alpha = 0.9f * fade), radius = 7.dp.toPx(), center = knob)
+                        drawCircle(progressColor.copy(alpha = 0.9f * fade), radius = 7.dp.toPx(), center = knob)
                         drawCircle(DiscOnInk.copy(alpha = fade), radius = 3.dp.toPx(), center = knob)
                     }
 
@@ -819,11 +834,25 @@ internal fun StackedDiscBody(
                         DiscIconButton(onClick = { setQueueOpen(true) }) {
                             Icon(AppIcons.Queue, "Antrean", tint = DiscInk, modifier = Modifier.size(24.dp))
                         }
-                        Text(
-                            text = "${formatDiscTime(shownPositionMs)} / ${formatDiscTime(shownDurationMs)}",
-                            fontSize = 12.sp,
-                            color = DiscInk.copy(alpha = 0.55f)
-                        )
+                        // Label "Crossfading" ditumpuk di atas waktu. Dua baris teks (13sp + 12sp) lebih rendah dari
+                        // tombol ikon (44 dp), jadi tinggi baris tidak berubah; animateContentSize membuat waktu
+                        // turun halus, bukan melompat, saat label muncul.
+                        Column(
+                            modifier = Modifier.animateContentSize(tween(200)),
+                            horizontalAlignment = Alignment.CenterHorizontally
+                        ) {
+                            CrossfadingLabel(
+                                visible = showCrossfadeLabel,
+                                style = TextStyle(fontSize = 13.sp),
+                                baseColor = DiscInk,
+                                highlight = if (DiscDark) Color.White else DiscInk
+                            )
+                            Text(
+                                text = "${formatDiscTime(shownPositionMs)} / ${formatDiscTime(shownDurationMs)}",
+                                fontSize = 12.sp,
+                                color = DiscInk.copy(alpha = 0.55f)
+                            )
+                        }
                         DiscIconButton(onClick = onToggleLike) {
                             Icon(
                                 imageVector = if (isLiked) AppIcons.HeartFilled else AppIcons.Heart,

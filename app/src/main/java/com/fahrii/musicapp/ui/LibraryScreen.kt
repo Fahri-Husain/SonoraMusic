@@ -67,7 +67,7 @@ import androidx.compose.animation.scaleOut
 import androidx.compose.ui.graphics.graphicsLayer
 
 
-private val PillSelected = Color(0xFF9CAF88)
+private val PillSelected: Color get() = Sonora.AccentFill
 private val AccentFavorite = Color(0xFFFF7A9C)
 private val AccentReplay = Color(0xFFFFD166)
 private val AccentMostPlayed = Color(0xFF6FB5FF)
@@ -377,7 +377,7 @@ private fun LibraryPill(text: String, selected: Boolean, onClick: () -> Unit) {
     val outline = MaterialTheme.colorScheme.onSurfaceVariant
     val background by animateColorAsState(if (selected) PillSelected else Color.Transparent, tween(250), label = "pillBg")
     val borderColor by animateColorAsState(if (selected) PillSelected else outline, tween(250), label = "pillBorder")
-    val textColor by animateColorAsState(if (selected) Color.Black else Sonora.Ink, tween(250), label = "pillText")
+    val textColor by animateColorAsState(if (selected) Sonora.onAccentFill(Color.Black) else Sonora.Ink, tween(250), label = "pillText")
     // Pil yang dipilih membesar sedikit dengan pantulan, yang lain sedikit mengecil
     val scale by animateFloatAsState(
         targetValue = if (selected) 1f else 0.95f,

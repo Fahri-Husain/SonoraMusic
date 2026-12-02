@@ -114,6 +114,12 @@ class SettingsRepository(private val store: KeyValueStore) {
     /** Tema aplikasi: gelap, terang, atau mengikuti sistem. Bawaan: gelap (tampilan sebelum ada pilihan). */
     val themeMode: StateFlow<ThemeMode> = _themeMode.asStateFlow()
 
+    private val _accentColor = MutableStateFlow(
+        store.getString(KEY_ACCENT_COLOR)?.takeIf { it.length == 6 }?.toIntOrNull(16)
+    )
+    /** Warna accent pilihan user sebagai RGB 0xRRGGBB, atau null untuk hijau sage bawaan. */
+    val accentColor: StateFlow<Int?> = _accentColor.asStateFlow()
+
     private val _lyricsFontSize = MutableStateFlow(
         runCatching { LyricsFontSize.valueOf(store.getString(KEY_LYRICS_FONT_SIZE) ?: "") }
             .getOrDefault(LyricsFontSize.MEDIUM)
@@ -226,6 +232,12 @@ class SettingsRepository(private val store: KeyValueStore) {
         store.putString(KEY_THEME_MODE, mode.name)
     }
 
+    /** [rgb] = 0xRRGGBB; null mengembalikan accent bawaan. */
+    fun setAccentColor(rgb: Int?) {
+        _accentColor.value = rgb
+        store.putString(KEY_ACCENT_COLOR, rgb?.let { it.toString(16).padStart(6, '0').uppercase() } ?: "")
+    }
+
     fun setLyricsFontSize(size: LyricsFontSize) {
         _lyricsFontSize.value = size
         store.putString(KEY_LYRICS_FONT_SIZE, size.name)
@@ -313,6 +325,7 @@ class SettingsRepository(private val store: KeyValueStore) {
         private const val KEY_ALBUM_THEME = "album_theme"
         private const val KEY_PLAYER_UI_STYLE = "player_ui_style"
         private const val KEY_THEME_MODE = "theme_mode"
+        private const val KEY_ACCENT_COLOR = "accent_color"
         private const val KEY_LYRICS_FONT_SIZE = "lyrics_font_size"
         private const val KEY_LYRICS_BLUR = "lyrics_blur"
         private const val KEY_EQ_ENABLED = "eq_enabled"

@@ -56,7 +56,7 @@ private val SideMargin = 12.dp
 private val ItemGap = 12.dp
 private val RowTop = 6.dp
 private val RowBottom = 10.dp
-private val SageGreen = Color(0xFF9CAF88)
+private val SageGreen: Color get() = Sonora.AccentFill
 
 /** Penanda tiap bagian bar di dalam Layout (MiniPlayer bisa tidak ada kalau belum ada lagu). */
 private enum class BarSlot { Mini, Pill, Circle }
