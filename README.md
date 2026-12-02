@@ -61,6 +61,13 @@ Pasang di Android 8.0 (API 26) ke atas. Kalau diminta, izinkan *Install dari sum
 <a href="docs/screenshots/12-crossfade.png"><img src="docs/screenshots/12-crossfade.png" width="24%" alt="Crossfade"></a>
 </p>
 
+<p align="center">
+<a href="docs/screenshots/13-beranda-terang.png"><img src="docs/screenshots/13-beranda-terang.png" width="24%" alt="Tema terang"></a>
+<a href="docs/screenshots/14-pengaturan.png"><img src="docs/screenshots/14-pengaturan.png" width="24%" alt="Pengaturan"></a>
+<a href="docs/screenshots/15-artis.png"><img src="docs/screenshots/15-artis.png" width="24%" alt="Halaman artis"></a>
+<a href="docs/screenshots/16-import-playlist.png"><img src="docs/screenshots/16-import-playlist.png" width="24%" alt="Impor playlist"></a>
+</p>
+
 ## Tampilan pemutar
 
 Pilih di Pengaturan, bagian UI Pemutaran:
