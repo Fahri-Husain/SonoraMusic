@@ -418,7 +418,7 @@ internal fun SquareCardBody(
                 )
             }
             Spacer(Modifier.height(6.dp))
-            NextUpCard(next = state.nextSong, onPlay = viewModel::next)
+            NextUpCard(next = state.nextSong, loading = state.isLoadingRelated, onPlay = viewModel::next)
             Spacer(Modifier.height(16.dp))
         }
     }
@@ -646,7 +646,7 @@ private fun CardLyricLine(text: String, current: Boolean) {
 
 /** Kartu lagu berikutnya: cover kecil, artis, judul, dan tombol putar. Mengetuknya memutar lagu itu. */
 @Composable
-private fun NextUpCard(next: Song?, onPlay: () -> Unit, modifier: Modifier = Modifier) {
+private fun NextUpCard(next: Song?, loading: Boolean, onPlay: () -> Unit, modifier: Modifier = Modifier) {
     Row(
         modifier = modifier
             .fillMaxWidth()
@@ -659,7 +659,7 @@ private fun NextUpCard(next: Song?, onPlay: () -> Unit, modifier: Modifier = Mod
     ) {
         if (next == null) {
             Text(
-                text = "Tidak ada lagu berikutnya",
+                text = if (loading) "Memuat lagu berikutnya…" else "Tidak ada lagu berikutnya",
                 fontSize = 14.sp,
                 color = CardInk.copy(alpha = 0.55f),
                 modifier = Modifier.padding(horizontal = 6.dp)

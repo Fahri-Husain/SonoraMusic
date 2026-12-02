@@ -25,6 +25,7 @@ import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.withTimeoutOrNull
 import com.fahrii.musicapp.data.HistoryRepository
 import com.fahrii.musicapp.data.ReplayRepository
 import com.fahrii.musicapp.data.getInstance
@@ -42,6 +43,9 @@ private const val SEEK_SETTLED_MS = 1_500L
 
 /** Kunci extras MediaMetadata untuk menyimpan durasi lagu (detik), supaya tidak hilang saat lagu masuk antrean pemutar. */
 private const val EXTRA_DURATION_SECONDS = "sonora.durationSeconds"
+
+/** Berapa lagu berikutnya yang dipantau untuk tumpukan cakram. */
+private const val UPCOMING_COUNT = 4
 
 
 class PlayerViewModel(app: Application) : AndroidViewModel(app) {
@@ -112,6 +116,7 @@ class PlayerViewModel(app: Application) : AndroidViewModel(app) {
     private var queueAllowsAutoplay = true
     private var autoplayJob: Job? = null
     private var autoplayRequestedFor: String? = null
+    private var autoplayGeneration = 0
 
     private val controllerFuture = MediaController.Builder(
         app,
@@ -156,6 +161,7 @@ class PlayerViewModel(app: Application) : AndroidViewModel(app) {
         if (songs.isEmpty()) return
         queueAllowsAutoplay = autoplay
         autoplayRequestedFor = null
+        autoplayGeneration++
         autoplayJob?.cancel()
         val index = startIndex.coerceIn(0, songs.lastIndex)
         val items = songs.map { it.toMediaItem() }
@@ -165,12 +171,30 @@ class PlayerViewModel(app: Application) : AndroidViewModel(app) {
         history.record(songs[index])
         replay.onSongStarted(songs[index])
 
+        // Antrean langsung tampil: jangan tunggu pemutar (service) membalas lewat listener,
+        // yang membuat daftar antrean masih memperlihatkan isi lama beberapa saat.
         _state.update {
-            it.copy(currentSong = songs[index], isBuffering = true, error = null, sourceLabel = source)
+            it.copy(
+                currentSong = songs[index], isBuffering = true, error = null, sourceLabel = source,
+                queue = songs,
+                currentIndex = index,
+                hasNext = index < songs.lastIndex,
+                nextSong = songs.getOrNull(index + 1),
+                previousSong = songs.getOrNull(index - 1),
+                // Dengan shuffle, urutan pastinya baru diketahui setelah pemutar menyusun antrean
+                upcoming = if (it.shuffleEnabled) emptyList() else songs.drop(index + 1).take(UPCOMING_COUNT),
+                isLoadingRelated = false
+            )
         }
 
         val c = controller
         if (c != null) startQueue(c, items, index) else pendingQueue = items to index
+
+        // Lagu yang ditekan adalah yang terakhir di antrean (mis. dari Pencarian): mulai ambil lagu
+        // yang mirip sekarang juga, tanpa menunggu pemutar melaporkan lagunya sudah diputar.
+        if (autoplay && index == songs.lastIndex && _state.value.repeatMode == RepeatMode.OFF) {
+            launchAutoplay(songs[index].url, songs[index].artist)
+        }
     }
 
     /**
@@ -327,26 +351,53 @@ class PlayerViewModel(app: Application) : AndroidViewModel(app) {
         if (player.repeatMode != Player.REPEAT_MODE_OFF || player.hasNextMediaItem()) return
         val current = player.currentMediaItem ?: return
         if (autoplayRequestedFor == current.mediaId) return
-        autoplayRequestedFor = current.mediaId
+        launchAutoplay(current.mediaId, current.mediaMetadata.artist?.toString())
+    }
+
+    /** Ambil lagu terkait untuk [mediaId] lalu sambungkan ke akhir antrean. */
+    private fun launchAutoplay(mediaId: String, artistHint: String?) {
+        autoplayRequestedFor = mediaId
+        val generation = ++autoplayGeneration
+        _state.update { it.copy(isLoadingRelated = true) }
 
         autoplayJob?.cancel()
         autoplayJob = viewModelScope.launch {
-            val related = MusicRepository.fetchRelatedSongs(
-                current.mediaId,
-                artistHint = current.mediaMetadata.artist?.toString()
-            )
-            val c = controller ?: return@launch
-            // Selagi menunggu, pengguna bisa saja ganti lagu atau antrean: jangan sambung kalau sudah tidak cocok
-            if (!queueAllowsAutoplay || c.currentMediaItem?.mediaId != current.mediaId || c.hasNextMediaItem()) {
-                autoplayRequestedFor = null
-                return@launch
+            try {
+                // Tahap 1 (cepat): beberapa lagu dari satu panggilan, supaya antrean langsung terisi
+                val quick = MusicRepository.fetchQuickRelatedSongs(mediaId)
+                if (!appendRelated(mediaId, quick, requireNoNext = true)) {
+                    autoplayRequestedFor = null
+                    return@launch
+                }
+                // Tahap 2 (lengkap): campuran artis sama dan artis lain, melengkapi yang tadi
+                val related = MusicRepository.fetchRelatedSongs(mediaId, artistHint = artistHint)
+                if (!appendRelated(mediaId, related, requireNoNext = false)) autoplayRequestedFor = null
+            } finally {
+                // Hanya pengambilan terbaru yang boleh mematikan penanda; yang dibatalkan sudah diganti
+                if (generation == autoplayGeneration) _state.update { it.copy(isLoadingRelated = false) }
             }
-            val queued = List(c.mediaItemCount) { i -> c.getMediaItemAt(i).toSong() }
-            val queuedUrls = queued.map { it.url }.toSet()
-            val queuedKeys = queued.map { it.identityKey() }.toSet()
-            val fresh = related.filter { it.url !in queuedUrls && it.identityKey() !in queuedKeys }
-            if (fresh.isNotEmpty()) c.addMediaItems(fresh.map { it.toMediaItem() })
         }
+    }
+
+    /**
+     * Sambungkan [related] ke akhir antrean kalau masih cocok: pemutar sudah terhubung, lagu yang sedang
+     * diputar masih [mediaId], dan (kalau [requireNoNext]) belum ada lagu berikutnya. False kalau sudah tidak cocok.
+     */
+    private suspend fun appendRelated(mediaId: String, related: List<Song>, requireNoNext: Boolean): Boolean {
+        // Pengambilan bisa dimulai sebelum pemutar terhubung; tunggu sebentar kalau begitu
+        val c = withTimeoutOrNull(10_000L) {
+            while (controller == null) delay(50)
+            controller
+        } ?: return false
+        // Selagi menunggu, pengguna bisa saja ganti lagu atau antrean: jangan sambung kalau sudah tidak cocok
+        if (!queueAllowsAutoplay || c.currentMediaItem?.mediaId != mediaId) return false
+        if (requireNoNext && c.hasNextMediaItem()) return false
+        val queued = List(c.mediaItemCount) { i -> c.getMediaItemAt(i).toSong() }
+        val queuedUrls = queued.map { it.url }.toSet()
+        val queuedKeys = queued.map { it.identityKey() }.toSet()
+        val fresh = related.filter { it.url !in queuedUrls && it.identityKey() !in queuedKeys }
+        if (fresh.isNotEmpty()) c.addMediaItems(fresh.map { it.toMediaItem() })
+        return true
     }
 
     private fun startQueue(c: MediaController, items: List<MediaItem>, startIndex: Int) {
@@ -365,8 +416,19 @@ class PlayerViewModel(app: Application) : AndroidViewModel(app) {
         val previousSong = if (prevIdx != C.INDEX_UNSET && prevIdx != currentIdx) {
             player.getMediaItemAt(prevIdx).toSong()
         } else null
+        // Urutan putar sebenarnya: timeline pemutar sudah memperhitungkan shuffle dan mode ulang
+        val upcoming = buildList {
+            val timeline = player.currentTimeline
+            var idx = currentIdx
+            repeat(UPCOMING_COUNT) {
+                idx = timeline.getNextWindowIndex(idx, player.repeatMode, player.shuffleModeEnabled)
+                if (idx == C.INDEX_UNSET || idx == currentIdx) return@buildList
+                add(player.getMediaItemAt(idx).toSong())
+            }
+        }
         _state.update {
             it.copy(
+                upcoming = upcoming,
                 currentSong = player.currentMediaItem?.toSong(),
                 isPlaying = player.isPlaying,
                 isBuffering = player.playbackState == Player.STATE_BUFFERING,

@@ -47,6 +47,17 @@ class SearchViewModel(app: Application) : AndroidViewModel(app) {
 
     private var searchJob: Job? = null
     private var suggestJob: Job? = null
+    private var prefetchJob: Job? = null
+
+    /**
+     * Ambil rekomendasi untuk lagu-lagu teratas di [songs] selagi pengguna melihat daftarnya, supaya
+     * begitu salah satunya ditekan, lagu lanjutan di antrean langsung ada.
+     */
+    private fun prefetchRelated(songs: List<Song>) {
+        prefetchJob?.cancel()
+        if (songs.isEmpty()) return
+        prefetchJob = viewModelScope.launch { MusicRepository.prefetchRelated(songs) }
+    }
 
     /** Kata kunci yang hasilnya sedang ada di [SearchUiState.suggestions] dan [suggestionArtists]. */
     private var suggestionsFor: String? = null
@@ -123,6 +134,7 @@ class SearchViewModel(app: Application) : AndroidViewModel(app) {
                 suggestionArtists = found.artists
                 suggestionAlbums = found.albums
                 _state.update { it.copy(suggestions = found.songs, suggestionsLoading = false) }
+                prefetchRelated(found.songs)
             } catch (e: CancellationException) {
                 throw e
             } catch (e: Exception) {
@@ -157,6 +169,7 @@ class SearchViewModel(app: Application) : AndroidViewModel(app) {
                     suggestionsLoading = false
                 )
             }
+            prefetchRelated(_state.value.results)
             return
         }
 
@@ -177,6 +190,7 @@ class SearchViewModel(app: Application) : AndroidViewModel(app) {
                         suggestions = found.songs
                     )
                 }
+                prefetchRelated(found.songs)
             } catch (e: CancellationException) {
                 throw e
             } catch (e: Exception) {
@@ -195,6 +209,7 @@ class SearchViewModel(app: Application) : AndroidViewModel(app) {
     fun clearSearch() {
         searchJob?.cancel()
         suggestJob?.cancel()
+        prefetchJob?.cancel()
         suggestionsFor = null
         suggestionArtists = emptyList()
         suggestionAlbums = emptyList()

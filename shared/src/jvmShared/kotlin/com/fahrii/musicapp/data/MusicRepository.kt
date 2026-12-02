@@ -690,13 +690,62 @@ object MusicRepository {
 
     /** Artis video [videoUrl] dan rekomendasi YouTube-nya (video apa pun yang durasinya wajar), tanpa video itu sendiri. */
     private fun relatedItemsOf(videoUrl: String): Pair<String, List<StreamInfoItem>> {
+        // Tahap cepat ([fetchQuickRelatedSongs]) dan tahap lengkap ([fetchRelatedSongs]) meminta lagu yang sama
+        // berurutan; cache supaya panggilan jaringan yang berat ini tidak diulang.
+        relatedCache[videoUrl]?.let { return it }
         val info = StreamInfo.getInfo(ServiceList.YouTube, videoUrl)
         val artist = (info.uploaderName ?: "").removeSuffix(" - Topic").trim()
         val items = info.relatedItems
             .filterIsInstance<StreamInfoItem>()
             .filter { it.duration in 60L..600L && it.url != videoUrl }
-        return artist to items
+        return (artist to items).also {
+            if (relatedCache.size >= RELATED_CACHE_MAX) relatedCache.clear()
+            relatedCache[videoUrl] = it
+        }
     }
+
+    private val relatedCache = java.util.concurrent.ConcurrentHashMap<String, Pair<String, List<StreamInfoItem>>>()
+    private const val RELATED_CACHE_MAX = 64
+
+    /**
+     * Panaskan cache rekomendasi untuk [count] lagu pertama di [songs] (hasil pencarian atau saran), supaya saat salah
+     * satunya ditekan, [fetchQuickRelatedSongs] langsung dapat jawaban tanpa menunggu jaringan. Kegagalan diabaikan.
+     */
+    suspend fun prefetchRelated(songs: List<Song>, count: Int = PREFETCH_COUNT) = coroutineScope {
+        songs.take(count).map { song -> async { fetchQuickRelatedSongs(song.url) } }.awaitAll()
+        Unit
+    }
+
+    /** Berapa lagu teratas di hasil pencarian yang rekomendasinya diambil lebih dulu. */
+    private const val PREFETCH_COUNT = 3
+
+    /**
+     * Versi cepat [fetchRelatedSongs]: hanya satu panggilan jaringan, dan hanya rekomendasi yang sudah berupa
+     * lagu (tanpa mencarikan versi lagu untuk video). Dipakai supaya antrean langsung terisi, sementara
+     * [fetchRelatedSongs] melengkapinya. Bisa kosong; itu bukan kegagalan.
+     */
+    suspend fun fetchQuickRelatedSongs(songUrl: String, limit: Int = 6): List<Song> =
+        withContext(Dispatchers.IO) {
+            runCatching {
+                val videoUrl = if (songUrl.startsWith("sonora://")) {
+                    resolveSongMeta(songUrl)?.song?.url
+                } else songUrl
+                if (videoUrl.isNullOrBlank()) return@runCatching emptyList<Song>()
+
+                ensureInit()
+                val perArtist = HashMap<String, Int>()
+                val picked = mutableListOf<Song>()
+                for (item in relatedItemsOf(videoUrl).second.filter { isSongItem(it) }.shuffled()) {
+                    if (picked.size >= limit) break
+                    val song = item.toSong()
+                    val keys = artistKeys(song.artist)
+                    if (keys.isEmpty() || keys.any { (perArtist[it] ?: 0) >= MAX_PER_ARTIST }) continue
+                    keys.forEach { perArtist[it] = (perArtist[it] ?: 0) + 1 }
+                    picked.add(song)
+                }
+                picked
+            }.getOrDefault(emptyList())
+        }
 
     /**
      * Ubah item rekomendasi jadi lagu. Yang sudah berupa lagu (channel "- Topic") dipakai langsung. Yang

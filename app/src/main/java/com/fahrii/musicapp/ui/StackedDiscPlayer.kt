@@ -7,6 +7,9 @@ import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.FastOutSlowInEasing
 import androidx.compose.animation.core.LinearEasing
 import androidx.compose.animation.core.animate
+import androidx.compose.animation.core.animateFloat
+import androidx.compose.animation.core.infiniteRepeatable
+import androidx.compose.animation.core.rememberInfiniteTransition
 import androidx.compose.animation.core.tween
 import androidx.compose.animation.expandVertically
 import androidx.compose.animation.fadeIn
@@ -176,6 +179,71 @@ private const val CASCADE_REBOUND_2 = 0.04f // tinggi pantulan kedua
 
 /** Lagu di tengah beserta lagu di atas (berikutnya) dan di bawah (sebelumnya) yang sedang ditampilkan. */
 private data class DiscStackSnapshot(val url: String, val nextUrl: String?, val prevUrl: String?)
+
+/** Awalan URL cakram kosong yang menahan tempat selama lagu rekomendasi diambil; bukan lagu sungguhan. */
+private const val DISC_PLACEHOLDER_PREFIX = "placeholder-disc:"
+
+private fun placeholderDiscSong(slot: Int) = Song(
+    url = "$DISC_PLACEHOLDER_PREFIX$slot",
+    title = "",
+    artist = "",
+    thumbnailUrl = null,
+    durationSeconds = -1L
+)
+
+/**
+ * Kerangka cakram yang sedang dimuat: lingkaran gelap dengan kilau yang bergerak melintang. Kalau [withLines],
+ * ada dua garis di tengah yang menggantikan artis dan judul.
+ */
+@Composable
+private fun DiscShimmer(withLines: Boolean, modifier: Modifier = Modifier) {
+    val transition = rememberInfiniteTransition(label = "discShimmer")
+    val shift by transition.animateFloat(
+        initialValue = -1f,
+        targetValue = 2f,
+        animationSpec = infiniteRepeatable(tween(durationMillis = 1500, easing = LinearEasing)),
+        label = "discShimmerShift"
+    )
+    Box(
+        modifier = modifier
+            .clip(CircleShape)
+            .background(DiscFallback)
+            .drawBehind {
+                // Dibaca di fase gambar, jadi kilau bergerak tanpa recompose
+                val w = size.width
+                val x = shift * w
+                drawRect(
+                    brush = Brush.linearGradient(
+                        colors = listOf(Color.Transparent, Color.White.copy(alpha = 0.14f), Color.Transparent),
+                        start = Offset(x - w * 0.4f, 0f),
+                        end = Offset(x + w * 0.4f, size.height * 0.3f)
+                    )
+                )
+            }
+            .border(1.dp, DiscEdge, CircleShape),
+        contentAlignment = Alignment.Center
+    ) {
+        if (withLines) {
+            Column(horizontalAlignment = Alignment.CenterHorizontally) {
+                Box(
+                    Modifier
+                        .fillMaxWidth(0.34f)
+                        .height(10.dp)
+                        .clip(RoundedCornerShape(50))
+                        .background(Color.White.copy(alpha = 0.10f))
+                )
+                Spacer(Modifier.height(8.dp))
+                Box(
+                    Modifier
+                        .fillMaxWidth(0.58f)
+                        .height(16.dp)
+                        .clip(RoundedCornerShape(50))
+                        .background(Color.White.copy(alpha = 0.10f))
+                )
+            }
+        }
+    }
+}
 
 /** Arah perpindahan dari tumpukan [prev] ke lagu [newUrl]: 1 = berikutnya, -1 = sebelumnya, 0 = loncat. */
 private fun discTransitionDir(prev: DiscStackSnapshot, newUrl: String): Int = when (newUrl) {
@@ -489,9 +557,9 @@ internal fun StackedDiscBody(
         return k - dir * eff
     }
 
-    // Cakram yang ditampilkan per slot. Untuk slot 2 sampai 4 dipakai urutan antrean, jadi hanya saat shuffle mati
-    // (dengan shuffle, urutan putar sebenarnya tidak sama dengan urutan antrean).
-    val slots = remember(song, state.nextSong, state.previousSong, state.queue, state.currentIndex, state.shuffleEnabled) {
+    // Cakram yang ditampilkan per slot. Slot 2 sampai 4 memakai urutan putar sebenarnya ([PlayerUiState.upcoming]),
+    // jadi tumpukannya tetap penuh dan benar walau shuffle menyala.
+    val slots = remember(song, state.nextSong, state.previousSong, state.upcoming, state.isLoadingRelated) {
         buildList<Pair<Int, Song>> {
             val seen = HashSet<String>()
             fun put(slot: Int, s: Song?) {
@@ -500,10 +568,12 @@ internal fun StackedDiscBody(
             put(0, song)
             put(1, state.nextSong)
             put(-1, state.previousSong)
-            if (!state.shuffleEnabled) {
-                put(2, state.queue.getOrNull(state.currentIndex + 2))
-                put(3, state.queue.getOrNull(state.currentIndex + 3))
-                put(4, state.queue.getOrNull(state.currentIndex + 4))
+            for (k in 2..4) put(k, state.upcoming.getOrNull(k - 1))
+            // Lagu rekomendasi masih diambil: slot di depan yang belum terisi diberi cakram kerangka (shimmer),
+            // supaya tumpukan langsung terlihat penuh dan cakram aslinya tinggal menggantikan.
+            if (state.isLoadingRelated) {
+                val filled = map { it.first }.toSet()
+                for (k in 1..4) if (k !in filled) add(k to placeholderDiscSong(k))
             }
         }.sortedByDescending { it.first } // yang paling belakang digambar paling awal
     }
@@ -808,6 +878,7 @@ internal fun StackedDiscBody(
                             songs = state.queue.drop(state.currentIndex + 1),
                             firstIndex = state.currentIndex + 1,
                             durations = queueDurations,
+                            loading = state.isLoadingRelated,
                             onPlay = viewModel::skipToQueueItem,
                             modifier = Modifier
                                 .align(Alignment.TopCenter)
@@ -1017,19 +1088,24 @@ private fun BoxScope.DiscLayer(
                 }
             }
     ) {
-        AsyncImage(
-            model = song.thumbnailUrl,
-            contentDescription = null,
-            contentScale = ContentScale.Crop,
-            modifier = Modifier
-                .fillMaxSize()
-                .then(sharedModifier)
-                .clip(if (isFront) CoverMorphShape else CircleShape)
-                .background(DiscFallback)
-                .border(1.dp, DiscEdge, CircleShape)
-        )
+        val isPlaceholder = song.url.startsWith(DISC_PLACEHOLDER_PREFIX)
+        if (isPlaceholder) {
+            DiscShimmer(withLines = slot == 1, modifier = Modifier.fillMaxSize())
+        } else {
+            AsyncImage(
+                model = song.thumbnailUrl,
+                contentDescription = null,
+                contentScale = ContentScale.Crop,
+                modifier = Modifier
+                    .fillMaxSize()
+                    .then(sharedModifier)
+                    .clip(if (isFront) CoverMorphShape else CircleShape)
+                    .background(DiscFallback)
+                    .border(1.dp, DiscEdge, CircleShape)
+            )
+        }
         // Judul dan artis di dalam cakram; memudar saat cakram menjauh dari posisi utama
-        if (slot in -1..1) {
+        if (slot in -1..1 && !isPlaceholder) {
             Column(
                 modifier = Modifier
                     .fillMaxSize()
@@ -1087,13 +1163,15 @@ private fun QueueList(
     firstIndex: Int,
     /** Durasi (detik) yang dicari belakangan untuk lagu yang durasinya belum diketahui, per url lagu. */
     durations: Map<String, Long>,
+    /** Lagu rekomendasi masih diambil: tampilkan "memuat", bukan "tidak ada lagu". */
+    loading: Boolean,
     onPlay: (Int) -> Unit,
     modifier: Modifier = Modifier
 ) {
     if (songs.isEmpty()) {
         Box(modifier = modifier, contentAlignment = Alignment.TopCenter) {
             Text(
-                text = "Tidak ada lagu berikutnya",
+                text = if (loading) "Memuat lagu berikutnya…" else "Tidak ada lagu berikutnya",
                 fontSize = 14.sp,
                 color = DiscInk.copy(alpha = 0.55f),
                 modifier = Modifier.padding(top = 24.dp)
