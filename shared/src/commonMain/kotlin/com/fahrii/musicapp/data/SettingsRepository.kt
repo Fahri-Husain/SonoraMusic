@@ -43,7 +43,7 @@ enum class ThemeMode(val label: String) {
 enum class PlayerUiStyle(val label: String, val description: String) {
     DEFAULT("Default", "Cover melingkar dengan latar mengikuti warna sampul"),
     OPTION_2("Opsi 2", "Cakram bertumpuk, geser untuk ganti lagu, lirik sebaris di bawah kontrol"),
-    OPTION_3("Opsi 3", "Cover kotak dengan gelombang suara dan daftar berikutnya")
+    OPTION_3("Opsi 3", "Cover kotak berbingkai progres, lirik di bawah judul, dan daftar berikutnya")
 }
 
 /**

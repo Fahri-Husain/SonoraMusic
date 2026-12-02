@@ -774,12 +774,13 @@ private fun AppRootContent(
                 ) {
                     ProvideCoverVisibilityScope(this@AnimatedVisibility) {
                         BackHandler { showPlayer = false }
-                        // Opsi 2 punya tampilan terang sendiri saat tema terang; gaya lain selalu gelap
+                        // Opsi 2 dan 3 punya tampilan terang sendiri saat tema terang; Default selalu gelap
                         val playerContext = LocalContext.current
                         val playerStyle by remember(playerContext) {
                             SettingsRepository.getInstance(playerContext.applicationContext).playerUiStyle
                         }.collectAsState()
-                        val lightDisc = playerStyle == com.fahrii.musicapp.data.PlayerUiStyle.OPTION_2 && !Sonora.isDark
+                        val lightDisc = (playerStyle == com.fahrii.musicapp.data.PlayerUiStyle.OPTION_2 ||
+                                playerStyle == com.fahrii.musicapp.data.PlayerUiStyle.OPTION_3) && !Sonora.isDark
                         val playerBackground =
                             if (lightDisc) Sonora.PlayerLightBottom else Sonora.DarkBackground
                         // Latar TIDAK dipasang di AlwaysDark: dia tidak ikut bergeser, jadi saat pemutar

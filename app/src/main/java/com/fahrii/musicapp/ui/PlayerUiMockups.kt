@@ -76,13 +76,6 @@ private fun DrawScope.playTriangle(cx: Float, cy: Float, r: Float, color: Color)
     drawPath(path, color)
 }
 
-private fun DrawScope.pauseBars(cx: Float, cy: Float, r: Float, color: Color) {
-    val w = r * 0.38f
-    val h = r * 1.3f
-    drawRoundRect(color, Offset(cx - r * 0.55f, cy - h / 2), Size(w, h), CornerRadius(1f))
-    drawRoundRect(color, Offset(cx + r * 0.17f, cy - h / 2), Size(w, h), CornerRadius(1f))
-}
-
 private fun DrawScope.homeIndicator(color: Color) =
     pill(MOCK_W / 2f - 22f, MOCK_H - 7f, 44f, 2.2f, color)
 
@@ -266,33 +259,51 @@ private fun DrawScope.drawStackedDiscMock() {
     dot(114f, y, 3.6f, ink.copy(alpha = 0.6f))
 }
 // ---------------------------------------------------------------------------------------------
-// Opsi 3: cover kotak berbingkai progres, gelombang suara, dan daftar "Berikutnya"
+// Opsi 3: cover kotak berbingkai progres (accent), lirik, dan daftar "Berikutnya"
 // ---------------------------------------------------------------------------------------------
 
 private fun DrawScope.drawSquareCardMock() {
-    val blue = Color(0xFF3D63E8)
-    drawRect(Color(0xFFF6F8FE))
+    // Mengikuti tema dan warna accent, sama seperti layar aslinya
+    val dark = Sonora.isDark
+    val ink = if (dark) Color.White else Color(0xFF151517)
+    val bg = if (dark) Color(0xFF060606) else Color.White
+    val accent = Sonora.Accent
+    val fill = Sonora.AccentFill
+    if (dark) {
+        drawRect(bg)
+    } else {
+        drawRect(
+            Brush.verticalGradient(
+                listOf(Sonora.PlayerLightTop, Sonora.PlayerLightBottom),
+                startY = 0f,
+                endY = MOCK_H
+            )
+        )
+    }
 
-    // Header
-    pill(10f, 16f, 6f, 1.8f, Color(0xFF222633))
-    pill(46f, 16f, 36f, 3.2f, Color(0xFF222633).copy(alpha = 0.85f))
-    drawRoundRect(
-        Color(0xFF222633).copy(alpha = 0.6f), Offset(104f, 11f), Size(10f, 10f),
-        CornerRadius(2.5f), style = Stroke(1.4f)
-    )
+    // Header: kembali, judul halaman, menu
+    pill(10f, 16f, 6f, 1.8f, ink.copy(alpha = 0.7f))
+    pill(44f, 16f, 40f, 3.2f, ink.copy(alpha = 0.85f))
+    dot(114f, 12f, 1.3f, ink.copy(alpha = 0.7f))
+    dot(114f, 16f, 1.3f, ink.copy(alpha = 0.7f))
+    dot(114f, 20f, 1.3f, ink.copy(alpha = 0.7f))
 
-    // Cover kotak + bingkai progres
+    // Cover kotak + bingkai progres (accent), mulai dari tengah sisi atas searah jarum jam
     drawRoundRect(
-        Color(0xFF3D63E8).copy(alpha = 0.14f), Offset(22f, 26f), Size(84f, 84f),
+        fill.copy(alpha = if (dark) 0.30f else 0.60f), Offset(22f, 26f), Size(84f, 84f),
         CornerRadius(20f), style = Stroke(2.6f)
     )
     val progress = Path().apply {
-        moveTo(54f, 26f)
+        moveTo(64f, 26f)
         lineTo(86f, 26f)
         arcTo(androidx.compose.ui.geometry.Rect(66f, 26f, 106f, 66f), 270f, 90f, false)
         lineTo(106f, 90f)
+        arcTo(androidx.compose.ui.geometry.Rect(66f, 70f, 106f, 110f), 0f, 90f, false)
+        lineTo(42f, 110f)
     }
-    drawPath(progress, blue, style = Stroke(2.6f, cap = StrokeCap.Round))
+    drawPath(progress, accent, style = Stroke(2.6f, cap = StrokeCap.Round))
+    dot(42f, 110f, 4f, accent)
+    dot(42f, 110f, 1.8f, bg)
     drawRoundRect(
         Brush.verticalGradient(
             listOf(Color(0xFF232C57), Color(0xFF0C102C)),
@@ -304,42 +315,38 @@ private fun DrawScope.drawSquareCardMock() {
     dot(70f, 80f, 6f, Color(0xFF7C95E0))
     dot(76f, 62f, 5f, Color(0xFFB8C8F6))
 
-    pill(54f, 118f, 20f, 2.4f, Color(0xFF222633).copy(alpha = 0.3f))
+    // Waktu
+    pill(50f, 118f, 28f, 2.4f, ink.copy(alpha = 0.4f))
 
-    // Judul + artis + favorit/bagikan
-    dot(14f, 136f, 3.6f, blue)
-    pill(36f, 134f, 56f, 7f, Color(0xFF14172A))
-    pill(50f, 147f, 28f, 3.4f, Color(0xFF14172A).copy(alpha = 0.35f))
-    dot(114f, 136f, 3.4f, Color(0xFF14172A).copy(alpha = 0.35f))
+    // Suka (accent) di kiri, judul + artis di tengah, bagikan di kanan
+    dot(14f, 137f, 3.6f, accent)
+    pill(36f, 134f, 56f, 7f, ink)
+    pill(50f, 146f, 28f, 3.4f, ink.copy(alpha = 0.4f))
+    dot(114f, 137f, 3.4f, ink.copy(alpha = 0.5f))
 
-    // Gelombang suara; bagian yang sudah lewat berwarna biru
-    val bars = 27
-    val left = 12f
-    val step = (MOCK_W - 24f) / bars
-    for (i in 0 until bars) {
-        val h = 4f + 11f * (0.5f + 0.5f * sin(i * 0.9f)) * (0.55f + 0.45f * cos(i * 0.37f))
-        val color = if (i < bars * 0.45f) blue else Color(0xFFB9C4EC)
-        val x = left + i * step
-        drawLine(color, Offset(x, 166f - h / 2), Offset(x, 166f + h / 2), 1.6f, StrokeCap.Round)
-    }
+    // Lirik menggantikan gelombang suara: baris aktif (accent) dan baris berikutnya (redup), rata tengah
+    pill(26f, 161f, 76f, 4.2f, accent)
+    pill(38f, 171f, 52f, 3f, ink.copy(alpha = 0.28f))
 
-    // Kontrol
-    val y = 188f
-    dot(14f, y, 3.2f, Color(0xFF14172A).copy(alpha = 0.55f))
-    dot(40f, y, 3.2f, Color(0xFF14172A).copy(alpha = 0.55f))
-    dot(52f, y, 3.2f, Color(0xFF14172A).copy(alpha = 0.55f))
-    pauseBars(64f, y, 6f, Color(0xFF14172A))
-    dot(76f, y, 3.2f, Color(0xFF14172A).copy(alpha = 0.55f))
-    dot(88f, y, 3.2f, Color(0xFF14172A).copy(alpha = 0.55f))
-    dot(114f, y, 3.2f, Color(0xFF14172A).copy(alpha = 0.55f))
+    // Kontrol: tombol play berwarna accent
+    val y = 190f
+    dot(14f, y, 3.2f, ink.copy(alpha = 0.55f))
+    dot(40f, y, 3.6f, ink.copy(alpha = 0.8f))
+    dot(64f, y, 10f, fill)
+    playTriangle(64f, y, 5.5f, Color(0xFF151517))
+    dot(88f, y, 3.6f, ink.copy(alpha = 0.8f))
+    dot(114f, y, 3.2f, ink.copy(alpha = 0.55f))
 
     // "Berikutnya"
-    pill(12f, 203f, 30f, 3.2f, Color(0xFF14172A).copy(alpha = 0.8f))
-    pill(90f, 203f, 26f, 2.6f, Color(0xFF14172A).copy(alpha = 0.3f))
-    drawRoundRect(Color(0xFFE9EEFC), Offset(10f, 210f), Size(108f, 18f), CornerRadius(8f))
-    drawRoundRect(Color(0xFF8DA2E8), Offset(14f, 213f), Size(12f, 12f), CornerRadius(3f))
-    pill(31f, 216f, 20f, 2.2f, Color(0xFF14172A).copy(alpha = 0.35f))
-    pill(31f, 222f, 34f, 3.2f, Color(0xFF14172A).copy(alpha = 0.85f))
-    dot(108f, 219f, 4.6f, Color(0xFF14172A).copy(alpha = 0.9f))
-    playTriangle(108f, 219f, 3.2f, Color.White)
+    pill(12f, 205f, 30f, 3.2f, ink.copy(alpha = 0.8f))
+    pill(90f, 205f, 26f, 2.6f, accent)
+    drawRoundRect(
+        if (dark) Color.White.copy(alpha = 0.08f) else Color.White.copy(alpha = 0.7f),
+        Offset(10f, 211f), Size(108f, 18f), CornerRadius(8f)
+    )
+    drawRoundRect(ink.copy(alpha = 0.18f), Offset(14f, 214f), Size(12f, 12f), CornerRadius(3f))
+    pill(31f, 217f, 20f, 2.2f, ink.copy(alpha = 0.4f))
+    pill(31f, 223f, 34f, 3.2f, ink.copy(alpha = 0.85f))
+    dot(108f, 220f, 4.6f, fill)
+    playTriangle(108f, 220f, 2.6f, Color(0xFF151517))
 }

@@ -3,14 +3,15 @@ package com.fahrii.musicapp.ui
 import androidx.activity.compose.BackHandler
 import androidx.compose.animation.AnimatedContent
 import androidx.compose.animation.Crossfade
-import androidx.compose.animation.animateContentSize
 import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.FastOutSlowInEasing
 import androidx.compose.animation.core.LinearEasing
 import androidx.compose.animation.core.animate
 import androidx.compose.animation.core.tween
+import androidx.compose.animation.expandVertically
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
+import androidx.compose.animation.shrinkVertically
 import androidx.compose.animation.slideInVertically
 import androidx.compose.animation.slideOutVertically
 import androidx.compose.animation.togetherWith
@@ -157,6 +158,10 @@ private const val SLOT3_MAX_R = 3.3f // paling renggang (di atas ini cakram mula
 private const val SLOT2_RATIO = 0.567f // posisi cakram ke-3 sebagai rasio dari jarak cakram ke-2 sampai ke-4
 private const val ARC_RADIUS_R = 1.21f
 private const val ARC_BOTTOM_PAD_R = 0.14f // ruang di bawah busur sebelum baris lirik
+private const val ARC_REST_ALPHA = 0.9f // alfa busur progres saat tidak crossfade
+private const val ARC_RAINBOW_CYCLE_MS = 4_000 // satu putaran warna pelangi busur (UI default 1 detik)
+private const val ARC_RAINBOW_VALUE = 0.72f // kecerahan pelangi busur; di bawah 1 = lebih gelap
+private const val CROSSFADE_LABEL_MS = 300 // lama label "Crossfading" muncul/hilang
 private const val ARC_START_DEG = 0f
 private const val ARC_END_DEG = 180f
 private const val BACK_DISC_SCALE = 0.895f // skala cakram yang mengintip; lebar kolom abu mengikutinya
@@ -319,7 +324,15 @@ internal fun StackedDiscBody(
     val isCrossfading by CrossfadeState.isCrossfading.collectAsState()
     val isCrossfadePreparing by CrossfadeState.isPreparing.collectAsState()
     val showCrossfadeLabel = isCrossfading || isCrossfadePreparing
-    val arcProgressColor = rememberCrossfadeTrackColorProvider(active = isCrossfading, rest = DiscInk)
+    // Alfa 0,85 hanya berlaku saat biasa; selama crossfade pelanginya solid (alfa 1) seperti seekbar UI default.
+    // Dengan alfa transparan pelangi jadi pucat/terlalu terang di atas latar tema.
+    val arcProgressColor = rememberCrossfadeTrackColorProvider(
+        active = isCrossfading,
+        rest = DiscInk,
+        restAlpha = ARC_REST_ALPHA,
+        cycleMs = ARC_RAINBOW_CYCLE_MS,
+        rainbowValue = ARC_RAINBOW_VALUE
+    )
 
     fun setQueueOpen(open: Boolean) {
         queueOpen = open
@@ -735,7 +748,7 @@ internal fun StackedDiscBody(
                         // Dibaca di fase gambar: saat crossfade berputar pelangi tanpa recompose layar
                         val progressColor = arcProgressColor()
                         drawArc(
-                            color = progressColor.copy(alpha = 0.85f * fade),
+                            color = progressColor.copy(alpha = progressColor.alpha * fade),
                             startAngle = knobAngle,
                             sweepAngle = ARC_END_DEG - knobAngle,
                             useCenter = false,
@@ -745,7 +758,7 @@ internal fun StackedDiscBody(
                         )
                         val rad = Math.toRadians(knobAngle.toDouble())
                         val knob = Offset(c.x + r * cos(rad).toFloat(), c.y + r * sin(rad).toFloat())
-                        drawCircle(progressColor.copy(alpha = 0.9f * fade), radius = 7.dp.toPx(), center = knob)
+                        drawCircle(progressColor.copy(alpha = progressColor.alpha * fade), radius = 7.dp.toPx(), center = knob)
                         drawCircle(DiscOnInk.copy(alpha = fade), radius = 3.dp.toPx(), center = knob)
                     }
 
@@ -835,17 +848,31 @@ internal fun StackedDiscBody(
                             Icon(AppIcons.Queue, "Antrean", tint = DiscInk, modifier = Modifier.size(24.dp))
                         }
                         // Label "Crossfading" ditumpuk di atas waktu. Dua baris teks (13sp + 12sp) lebih rendah dari
-                        // tombol ikon (44 dp), jadi tinggi baris tidak berubah; animateContentSize membuat waktu
-                        // turun halus, bukan melompat, saat label muncul.
+                        // tombol ikon (44 dp), jadi tinggi baris tidak berubah. Label muncul/hilang dengan fade
+                        // + expand/shrink yang durasinya sama, jadi waktu turun/naik halus bersamaan dengan
+                        // label (bukan loncat sebelum atau sesudah label selesai memudar).
                         Column(
-                            modifier = Modifier.animateContentSize(tween(200)),
                             horizontalAlignment = Alignment.CenterHorizontally
                         ) {
                             CrossfadingLabel(
                                 visible = showCrossfadeLabel,
                                 style = TextStyle(fontSize = 13.sp),
                                 baseColor = DiscInk,
-                                highlight = if (DiscDark) Color.White else DiscInk
+                                // Dark: dasar abu-abu, kilau putih. Light: dasar gelap, kilau abu-abu terang
+                                // (kilau gelap di atas dasar gelap cuma terlihat sebagai hitam yang berjalan).
+                                highlight = if (DiscDark) Color.White else androidx.compose.ui.graphics.lerp(DiscInk, Color.White, 0.78f),
+                                baseAlpha = if (DiscDark) 0.45f else 1f,
+                                shimmerSpanPx = if (DiscDark) 140f else 80f,
+                                enter = fadeIn(tween(CROSSFADE_LABEL_MS, easing = FastOutSlowInEasing)) +
+                                        expandVertically(
+                                            animationSpec = tween(CROSSFADE_LABEL_MS, easing = FastOutSlowInEasing),
+                                            expandFrom = Alignment.Top
+                                        ),
+                                exit = fadeOut(tween(CROSSFADE_LABEL_MS, easing = FastOutSlowInEasing)) +
+                                        shrinkVertically(
+                                            animationSpec = tween(CROSSFADE_LABEL_MS, easing = FastOutSlowInEasing),
+                                            shrinkTowards = Alignment.Top
+                                        )
                             )
                             Text(
                                 text = "${formatDiscTime(shownPositionMs)} / ${formatDiscTime(shownDurationMs)}",

@@ -408,6 +408,43 @@ fun NowPlayingScreen(
                     isDragging = false
                 }
             )
+        } else if (playerUiStyle == PlayerUiStyle.OPTION_3) {
+            // Opsi 3: cover kotak berbingkai progres. Isi layarnya ada di SquareCardPlayer.kt; state, lirik
+            // penuh, antrean, dan dialog di bawah tetap dipakai bersama.
+            SquareCardBody(
+                viewModel = viewModel,
+                state = state,
+                song = song,
+                displayArtist = displayArtist,
+                sliderValue = sliderValue,
+                shownPositionMs = shownPositionMs,
+                shownDurationMs = shownDurationMs,
+                lyricPositionMs = progress.positionMs,
+                seekEnabled = durationMs > 0,
+                isLiked = isLiked,
+                lyrics = lyrics,
+                onBack = onBack,
+                onToggleLike = { libraryViewModel.toggleLike(song) },
+                onOpenMenu = { onOpenMenu(song) },
+                onOpenLyrics = {
+                    lyricsClosedBySwipe = false
+                    lyricsDragY = 0f
+                    showLyrics = true
+                },
+                onOpenArtist = {
+                    if (artistNames.size == 1) onOpenArtist(artistNames[0]) else showArtistPicker = true
+                },
+                onOpenQueue = { showQueue = true },
+                onSeekChange = {
+                    if (!isDragging) dragDurationMs = durationMs
+                    isDragging = true
+                    dragValue = it
+                },
+                onSeekFinish = {
+                    if (isDragging) viewModel.seekTo((dragValue * dragDurationMs).toLong())
+                    isDragging = false
+                }
+            )
         } else {
 
             // Latar: cover diperbesar, diburamkan, dibuat lebih terang dan pekat warnanya,
@@ -979,7 +1016,7 @@ fun NowPlayingScreen(
 
                 Spacer(Modifier.height(28.dp))
             }
-        } // akhir cabang gaya Default / Opsi 3
+        } // akhir cabang gaya Default
 
         // Lirik penuh (seperti Spotify): muncul saat pratinjau lirik diketuk
         AnimatedVisibility(

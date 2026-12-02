@@ -1,6 +1,8 @@
 package com.fahrii.musicapp.ui
 
 import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.animation.EnterTransition
+import androidx.compose.animation.ExitTransition
 import androidx.compose.animation.animateColorAsState
 import androidx.compose.animation.core.LinearEasing
 import androidx.compose.animation.core.RepeatMode
@@ -58,7 +60,16 @@ fun rememberCrossfadeTrackColor(active: Boolean, rest: Color = Color.White): Col
  * Animasi putarnya hanya hidup selama [active] (dan selama peralihan 300 ms kembali ke [rest]).
  */
 @Composable
-fun rememberCrossfadeTrackColorProvider(active: Boolean, rest: Color): () -> Color {
+fun rememberCrossfadeTrackColorProvider(
+    active: Boolean,
+    rest: Color,
+    /** Alfa warna [rest]; selama crossfade alfa naik halus ke 1 supaya pelanginya solid seperti UI default. */
+    restAlpha: Float = 1f,
+    /** Lama satu putaran warna pelangi (ms); makin besar makin pelan. */
+    cycleMs: Int = RAINBOW_CYCLE_MS,
+    /** Kecerahan warna pelangi (0-1); di bawah 1 membuatnya lebih gelap. */
+    rainbowValue: Float = 1f
+): () -> Color {
     val blend = animateFloatAsState(
         targetValue = if (active) 1f else 0f,
         animationSpec = tween(300),
@@ -70,7 +81,7 @@ fun rememberCrossfadeTrackColorProvider(active: Boolean, rest: Color): () -> Col
             initialValue = 0f,
             targetValue = 360f,
             animationSpec = infiniteRepeatable(
-                animation = tween(RAINBOW_CYCLE_MS, easing = LinearEasing),
+                animation = tween(cycleMs, easing = LinearEasing),
                 repeatMode = RepeatMode.Restart
             ),
             label = "rainbowHueLazy"
@@ -78,7 +89,8 @@ fun rememberCrossfadeTrackColorProvider(active: Boolean, rest: Color): () -> Col
     } else null
     return {
         val b = blend.value
-        if (b <= 0f) rest else lerp(rest, Color.hsv(hue?.value ?: 0f, 1f, 1f), b)
+        val base = rest.copy(alpha = restAlpha)
+        if (b <= 0f) base else lerp(base, Color.hsv(hue?.value ?: 0f, 1f, rainbowValue), b)
     }
 }
 
@@ -110,13 +122,20 @@ fun CrossfadingLabel(
     baseColor: Color,
     modifier: Modifier = Modifier,
     /** Warna puncak kilau. Putih untuk latar gelap; di latar terang pakai warna gelap supaya terlihat. */
-    highlight: Color = Color.White
+    highlight: Color = Color.White,
+    /** Alfa [baseColor] di luar kilau. Di latar terang naikkan (teks gelap) dan pakai [highlight] lebih terang agar kilau terlihat. */
+    baseAlpha: Float = 0.45f,
+    /** Lebar pita kilau (px). Makin sempit, kilau makin terlihat sebagai sapuan terpisah dari teks. */
+    shimmerSpanPx: Float = SHIMMER_SPAN_PX,
+    /** Transisi muncul/hilang. Tambahkan expand/shrink jika tinggi label ikut menggeser tetangganya. */
+    enter: EnterTransition = fadeIn(),
+    exit: ExitTransition = fadeOut()
 ) {
     AnimatedVisibility(
         visible = visible,
         modifier = modifier,
-        enter = fadeIn(),
-        exit = fadeOut()
+        enter = enter,
+        exit = exit
     ) {
         // Berada di dalam AnimatedVisibility: animasi kilau hanya hidup selama label terlihat
         val transition = rememberInfiniteTransition(label = "crossfadeSweep")
@@ -129,19 +148,19 @@ fun CrossfadingLabel(
             ),
             label = "sweepHead"
         )
-        val head = sweep * (SHIMMER_SPAN_PX * 3f) - SHIMMER_SPAN_PX
+        val head = sweep * (shimmerSpanPx * 3f) - shimmerSpanPx
         Text(
             text = "Crossfading",
             maxLines = 1,
             style = style.copy(
                 brush = Brush.horizontalGradient(
-                    0f to baseColor.copy(alpha = 0.45f),
-                    // Puncak kilau putih murni: warna dasar biasanya abu-abu, dan kilau abu-abu
-                    // tidak terlihat sebagai kilau sama sekali.
+                    0f to baseColor.copy(alpha = baseAlpha),
+                    // Puncak kilau harus kontras dengan warna dasar: putih di atas dasar abu-abu (latar gelap),
+                    // atau abu-abu terang di atas dasar gelap (latar terang).
                     0.5f to highlight,
-                    1f to baseColor.copy(alpha = 0.45f),
+                    1f to baseColor.copy(alpha = baseAlpha),
                     startX = head,
-                    endX = head + SHIMMER_SPAN_PX,
+                    endX = head + shimmerSpanPx,
                     tileMode = TileMode.Clamp
                 )
             )
