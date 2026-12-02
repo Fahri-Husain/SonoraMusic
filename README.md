@@ -47,6 +47,20 @@ Pasang di Android 8.0 (API 26) ke atas. Kalau diminta, izinkan *Install dari sum
 <a href="docs/screenshots/04-replay.png"><img src="docs/screenshots/04-replay.png" width="24%" alt="Replay"></a>
 </p>
 
+<p align="center">
+<a href="docs/screenshots/05-pemutar-default.png"><img src="docs/screenshots/05-pemutar-default.png" width="24%" alt="Pemutar default"></a>
+<a href="docs/screenshots/06-pemutar-cakram.png"><img src="docs/screenshots/06-pemutar-cakram.png" width="24%" alt="Pemutar cakram"></a>
+<a href="docs/screenshots/07-pemutar-kartu.png"><img src="docs/screenshots/07-pemutar-kartu.png" width="24%" alt="Pemutar kartu"></a>
+<a href="docs/screenshots/08-playlist.png"><img src="docs/screenshots/08-playlist.png" width="24%" alt="Playlist"></a>
+</p>
+
+<p align="center">
+<a href="docs/screenshots/09-lirik.png"><img src="docs/screenshots/09-lirik.png" width="24%" alt="Lirik"></a>
+<a href="docs/screenshots/10-kartu-lirik.png"><img src="docs/screenshots/10-kartu-lirik.png" width="24%" alt="Kartu lirik"></a>
+<a href="docs/screenshots/11-equalizer.png"><img src="docs/screenshots/11-equalizer.png" width="24%" alt="Equalizer"></a>
+<a href="docs/screenshots/12-crossfade.png"><img src="docs/screenshots/12-crossfade.png" width="24%" alt="Crossfade"></a>
+</p>
+
 ## Tampilan pemutar
 
 Pilih di Pengaturan, bagian UI Pemutaran:
