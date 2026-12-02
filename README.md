@@ -1,76 +1,85 @@
+<p align="center">
+  <img src="docs/banner.png" alt="SonoraMusic" width="100%">
+</p>
+
 # SonoraMusic
 
-Pemutar musik Android dengan lirik tersinkron, crossfade, dan rekap dengar bulanan. Lagu di-stream lewat NewPipeExtractor, ditulis dengan Kotlin dan Jetpack Compose.
+Pemutar musik Android dengan lirik tersinkron, crossfade, dan rekap dengar bulanan. Ditulis dengan Kotlin dan Jetpack Compose.
+
+[![Rilis terbaru](https://img.shields.io/github/v/release/Fahri-Husain/SonoraMusic?color=3DDC84)](https://github.com/Fahri-Husain/SonoraMusic/releases/latest)
+[![Unduhan](https://img.shields.io/github/downloads/Fahri-Husain/SonoraMusic/total?color=3DDC84)](https://github.com/Fahri-Husain/SonoraMusic/releases)
+![Android 8.0+](https://img.shields.io/badge/Android-8.0%2B-3DDC84?logo=android&logoColor=white)
+
+#### Unduh
+
+[![Unduh APK](https://img.shields.io/badge/Unduh%20APK-Rilis%20terbaru-3DDC84?style=for-the-badge&logo=android&logoColor=white)](https://github.com/Fahri-Husain/SonoraMusic/releases/latest)
+
+Pasang di Android 8.0 (API 26) ke atas. Kalau diminta, izinkan *Install dari sumber tidak dikenal* untuk browser atau file manager yang dipakai.
+
+## Fitur
+
+- Beranda dengan Pilihan Cepat (berganti tiap minggu), rilis baru, lagu trending, dan jelajah genre
+- Cari lagu atau artis, langsung putar dari hasil pencarian
+- Tiga tampilan pemutar yang bisa dipilih di Pengaturan (baru di 1.1.5)
+- Tema gelap, terang, atau ikut sistem, plus warna accent (baru di 1.1.5)
+- Lirik tersinkron dari LRCLIB, bisa dibagikan sebagai gambar kartu
+- Crossfade dengan durasi yang bisa diatur, transisi ala DJ, dan lewati bagian senyap
+- Equalizer dan opsi menyamakan volume antar lagu
+- Putar otomatis lagu yang mirip saat antrean habis
+- Unduh lagu untuk diputar tanpa internet, kualitas streaming dan unduhan diatur terpisah
+- Favorit, Paling Sering Diputar, dan riwayat putar
+- Replay: rekap menit dengar, artis teratas, dan lagu teratas per bulan
+- Playlist sendiri, atau impor dari link YouTube / YouTube Music (sampai 500 lagu) dan Spotify (playlist publik, sekitar 100 lagu pertama)
+- Halaman artis dengan bio dan lagu populer
+- Timer tidur, goyang HP untuk ganti lagu (hanya saat aplikasi terbuka), dan jeda otomatis saat headset dicabut
+- Widget layar utama berupa piringan hitam dengan cover lagu yang sedang diputar
+- Ekspor dan impor cadangan data
+
+> [!NOTE]
+> AutoMix (transisi yang mengikuti tempo lagu) sudah ada barisnya di Pengaturan, tapi belum berfungsi. Versi desktop Windows masih dikerjakan dan belum dirilis.
+
+## Screenshot
+
+<!-- TODO: ganti dengan screenshot terbaru (UI Outfit, tema terang, tiga tampilan pemutar). Yang di bawah ini masih UI lama. -->
 
 <p align="center">
-  <img src="docs/screenshots/01-beranda.png" width="210" alt="Beranda">
-  <img src="docs/screenshots/02-sedang-diputar.png" width="210" alt="Sedang diputar">
-  <img src="docs/screenshots/03-lirik.png" width="210" alt="Lirik">
-  <img src="docs/screenshots/06-replay.png" width="210" alt="Replay">
+  <img src="docs/screenshots/01-beranda.png" width="200" alt="Beranda">
+  <img src="docs/screenshots/02-sedang-diputar.png" width="200" alt="Sedang diputar">
+  <img src="docs/screenshots/03-lirik.png" width="200" alt="Lirik">
+  <img src="docs/screenshots/04-kartu-lirik.png" width="200" alt="Kartu lirik">
 </p>
-
-**[Unduh APK terbaru](https://github.com/Fahri-Husain/SonoraMusic/releases/latest)** · butuh Android 8.0 (API 26) ke atas
-
-<details>
-<summary>Screenshot lainnya</summary>
-<br>
 <p align="center">
-  <img src="docs/screenshots/04-kartu-lirik.png" width="190" alt="Kartu lirik">
-  <img src="docs/screenshots/05-koleksi.png" width="190" alt="Koleksi">
-  <img src="docs/screenshots/07-pengaturan.png" width="190" alt="Pengaturan">
-  <img src="docs/screenshots/08-playlist.png" width="190" alt="Playlist">
-  <img src="docs/screenshots/09-artis.png" width="190" alt="Halaman artis">
-  <img src="docs/screenshots/10-pencarian.png" width="190" alt="Pencarian">
-  <img src="docs/screenshots/11-import-playlist.png" width="190" alt="Import playlist">
+  <img src="docs/screenshots/05-koleksi.png" width="200" alt="Koleksi">
+  <img src="docs/screenshots/06-replay.png" width="200" alt="Replay">
+  <img src="docs/screenshots/07-pengaturan.png" width="200" alt="Pengaturan">
+  <img src="docs/screenshots/08-playlist.png" width="200" alt="Playlist">
 </p>
-</details>
+<p align="center">
+  <img src="docs/screenshots/09-artis.png" width="200" alt="Halaman artis">
+  <img src="docs/screenshots/10-pencarian.png" width="200" alt="Pencarian">
+  <img src="docs/screenshots/11-import-playlist.png" width="200" alt="Import playlist">
+</p>
 
-## Isinya
+## Tampilan pemutar
 
-### Beranda dan pencarian
-
-Beranda berisi Pilihan Cepat (kartu genre dengan tombol play, isinya berganti tiap minggu), rilis baru, dan lagu trending. Di bawahnya ada daftar genre untuk dijelajahi. Pencarian bisa untuk lagu maupun artis, dan hasilnya langsung bisa diputar. Kalau yang diketuk lagu dari hasil pencarian, lagu setelahnya diambil dari lagu yang mirip, bukan dari urutan hasil pencarian.
-
-### Pemutar
-
-Halaman Sedang Diputar punya tiga tampilan yang bisa dipilih di Pengaturan:
+Pilih di Pengaturan, bagian UI Pemutaran:
 
 - **Default**: cover melingkar, warna latar mengikuti warna dominan sampul.
 - **Opsi 2**: cakram bertumpuk. Geser untuk ganti lagu, dan terlihat beberapa lagu berikutnya.
 - **Opsi 3**: cover kotak dengan bingkai progres, lirik di bawah judul, dan daftar lagu berikutnya.
 
-Ketuk nama artis untuk buka halaman artisnya (kalau artisnya lebih dari satu, kamu diminta memilih). Tarik layar ke bawah untuk menutup pemutar. Ketuk dua kali cover untuk memfavoritkan lagu. Musik tetap jalan di latar belakang lewat MediaSession, lengkap dengan notifikasi, dan ada widget layar utama berupa piringan hitam dengan cover lagu yang sedang diputar.
+Di semua tampilan, ketuk nama artis untuk membuka halaman artisnya, tarik layar ke bawah untuk menutup pemutar, dan ketuk dua kali cover untuk memfavoritkan lagu.
 
-### Lirik
+## FAQ
 
-Lirik berformat LRC diambil dari [LRCLIB](https://lrclib.net), tidak perlu API key. Baris yang sedang dinyanyikan disorot dan layar ikut bergulir. Lirik hanya dipakai kalau durasinya cocok dengan lagu (selisih maksimal 8 detik) dan jumlah barisnya cukup, karena lirik yang salah waktu lebih mengganggu daripada tidak ada lirik sama sekali. Hasilnya di-cache.
+**Kenapa lirik kadang tidak muncul?**
+Lirik hanya dipakai kalau durasinya cocok dengan lagu (selisih maksimal 8 detik) dan jumlah barisnya cukup (minimal 5). Lirik yang salah waktu lebih mengganggu daripada tidak ada lirik sama sekali.
 
-Potongan lirik (sampai 3 baris) bisa dijadikan gambar kartu dengan pilihan warna lalu dibagikan ke aplikasi lain.
+**Bisa dipakai tanpa internet?**
+Bisa, untuk lagu yang sudah diunduh. Lagu yang belum diunduh di-stream, jadi butuh koneksi.
 
-### Koleksi, Replay, dan playlist
-
-Koleksi memuat Favorit, Paling Sering Diputar, Diunduh (bisa diputar tanpa internet), dan riwayat putar.
-
-Replay adalah rekap dengar yang bisa dilihat per bulan: total menit, artis teratas, dan lagu teratas. Semua dihitung di perangkat.
-
-Playlist bisa dibuat sendiri, diganti judul dan covernya, atau diimpor dari link:
-
-- YouTube / YouTube Music, sampai 500 lagu.
-- Spotify, untuk playlist publik. Lagunya dicocokkan ke lagu yang bisa diputar, dan lagu yang tidak ketemu dicatat di hasil impor.
-
-### Pengaturan
-
-- **Audio**: kualitas streaming dan unduhan diatur terpisah (rendah ±50 kbps, sedang ±128 kbps, tinggi terbaik yang tersedia). Ada equalizer dan opsi menyamakan volume antar lagu.
-- **Pemutaran**: crossfade dengan durasi yang bisa diatur, transisi ala DJ, lewati bagian senyap, putar otomatis lagu mirip saat antrean habis, timer tidur, dan jeda otomatis saat headset dicabut atau Bluetooth putus. Goyang HP untuk ganti lagu juga ada, tapi hanya jalan saat aplikasi terbuka.
-- **Tampilan**: tema gelap, terang, atau ikut sistem, warna accent, ukuran lirik, dan blur lirik (Android 12 ke atas).
-- **Unduhan**: opsi hanya lewat Wi-Fi, hapus cache, dan hapus semua unduhan.
-- **Cadangan**: ekspor dan impor data ke file.
-
-AutoMix (transisi yang mengikuti tempo lagu) sudah ada barisnya di Pengaturan, tapi belum berfungsi.
-
-## Pasang
-
-Ambil APK dari halaman [Releases](https://github.com/Fahri-Husain/SonoraMusic/releases/latest), lalu pasang di HP. Kalau Android minta izin *Install dari sumber tidak dikenal*, aktifkan untuk browser atau file manager yang dipakai.
+**Kenapa impor playlist Spotify cuma sebagian?**
+Daftar lagu dibaca dari halaman embed publik Spotify, yang hanya memuat sekitar 100 lagu pertama. Tiap lagu lalu dicocokkan ke hasil pertama pencarian YouTube Music, jadi sesekali bisa meleset ke versi lain, dan lagu yang tidak ketemu dicatat di hasil impor. Playlist YouTube bisa sampai 500 lagu, tapi Mix atau radio otomatis YouTube tidak bisa diimpor.
 
 ## Build dari source
 
