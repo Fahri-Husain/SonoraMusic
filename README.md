@@ -23,7 +23,7 @@ Pasang di Android 8.0 (API 26) ke atas. Kalau diminta, izinkan *Install dari sum
 - Tiga tampilan pemutar yang bisa dipilih di Pengaturan (baru di 1.1.5)
 - Tema gelap, terang, atau ikut sistem, plus warna accent (baru di 1.1.5)
 - Lirik tersinkron dari LRCLIB, bisa dibagikan sebagai gambar kartu
-- Crossfade dengan durasi yang bisa diatur, transisi ala DJ, dan lewati bagian senyap
+- Crossfade dengan durasi yang bisa diatur dan lewati bagian senyap
 - Equalizer dan opsi menyamakan volume antar lagu
 - Putar otomatis lagu yang mirip saat antrean habis
 - Unduh lagu untuk diputar tanpa internet, kualitas streaming dan unduhan diatur terpisah

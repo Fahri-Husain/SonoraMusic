@@ -34,8 +34,6 @@ import kotlin.math.tanh
  * - [enabled] boleh diubah kapan saja dari thread mana pun. Saat dimatikan, gain turun halus ke 0 dB
  *   lalu audio diteruskan apa adanya.
  * - Mendukung PCM 16-bit mono dan stereo; format lain dilewatkan tanpa diproses.
- * - Letakkan *sebelum* filter DJ di rantai audio, supaya sapuan filter saat crossfade tidak ikut
- *   terukur sebagai perubahan loudness.
  */
 @OptIn(UnstableApi::class)
 class LoudnessNormalizerAudioProcessor : BaseAudioProcessor() {

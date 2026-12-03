@@ -64,14 +64,6 @@ class SettingsRepository(private val store: KeyValueStore) {
     /** Lama crossfade (detik). Tetap tersimpan walau crossfade dimatikan. */
     val crossfadeSeconds: StateFlow<Int> = _crossfadeSeconds.asStateFlow()
 
-    private val _crossfadeDjMode = MutableStateFlow(store.getBoolean(KEY_CROSSFADE_DJ_MODE, true))
-    /**
-     * Transisi ala DJ: selama crossfade, lagu lama diredam (low-pass) dan lagu baru dibuka (high-pass).
-     * Bawaan: nyala. Hanya berlaku kalau crossfade menyala, dan otomatis kembali nyala setiap kali
-     * crossfade dinyalakan lagi (lihat [setCrossfadeEnabled]).
-     */
-    val crossfadeDjMode: StateFlow<Boolean> = _crossfadeDjMode.asStateFlow()
-
     private val _streamQuality = MutableStateFlow(readQuality(KEY_STREAM_QUALITY))
     /** Kualitas audio saat streaming. Berlaku mulai lagu yang diputar berikutnya. Bawaan: tinggi. */
     val streamQuality: StateFlow<AudioQuality> = _streamQuality.asStateFlow()
@@ -305,12 +297,7 @@ class SettingsRepository(private val store: KeyValueStore) {
     fun crossfadeMs(): Long =
         if (_crossfadeEnabled.value) _crossfadeSeconds.value * 1000L else 0L
 
-    /**
-     * Menyalakan atau mematikan crossfade. Setiap kali crossfade dinyalakan (dari mati), Transisi
-     * ala DJ ikut diaktifkan otomatis; pengguna tetap bisa mematikannya sendiri sesudahnya.
-     */
     fun setCrossfadeEnabled(enabled: Boolean) {
-        if (enabled && !_crossfadeEnabled.value) setCrossfadeDjMode(true)
         _crossfadeEnabled.value = enabled
         store.putBoolean(KEY_CROSSFADE_ENABLED, enabled)
     }
@@ -321,14 +308,6 @@ class SettingsRepository(private val store: KeyValueStore) {
         store.putInt(KEY_CROSSFADE_SECONDS, value)
     }
 
-    /** Transisi ala DJ yang berlaku sekarang: nyala hanya kalau crossfade juga nyala. */
-    fun crossfadeDjMode(): Boolean = _crossfadeEnabled.value && _crossfadeDjMode.value
-
-    fun setCrossfadeDjMode(enabled: Boolean) {
-        _crossfadeDjMode.value = enabled
-        store.putBoolean(KEY_CROSSFADE_DJ_MODE, enabled)
-    }
-
     companion object {
         const val MIN_CROSSFADE_SECONDS = 1
         const val MAX_CROSSFADE_SECONDS = 30
@@ -336,7 +315,6 @@ class SettingsRepository(private val store: KeyValueStore) {
 
         private const val KEY_CROSSFADE_ENABLED = "crossfade_enabled"
         private const val KEY_CROSSFADE_SECONDS = "crossfade_seconds"
-        private const val KEY_CROSSFADE_DJ_MODE = "crossfade_dj_mode"
         private const val KEY_STREAM_QUALITY = "stream_quality"
         private const val KEY_DOWNLOAD_QUALITY = "download_quality"
         private const val KEY_SKIP_SILENCE = "skip_silence"

@@ -110,7 +110,7 @@ class PlaybackService : MediaSessionService() {
         val eqController = EqualizerController(settings, settingsScope)
         equalizer = eqController
 
-        // Satu ExoPlayer per lagu. Filter DJ dan penyama volume juga milik tiap lagu, jadi
+        // Satu ExoPlayer per lagu. Penyama volume juga milik tiap lagu, jadi
         // tidak ada lagi state yang perlu diwariskan antar pemutar saat crossfade.
         val factory = TrackPlayerFactory(
             this, dataSourceFactory, eqController,

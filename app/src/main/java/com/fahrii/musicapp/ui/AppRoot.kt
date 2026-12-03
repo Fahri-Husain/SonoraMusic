@@ -524,7 +524,6 @@ private fun AppRootContent(
                             val settingsViewModel: SettingsViewModel = viewModel()
                             val crossfadeEnabled by settingsViewModel.crossfadeEnabled.collectAsState()
                             val crossfadeSeconds by settingsViewModel.crossfadeSeconds.collectAsState()
-                            val crossfadeDjMode by settingsViewModel.crossfadeDjMode.collectAsState()
                             val streamQuality by settingsViewModel.streamQuality.collectAsState()
                             val downloadQuality by settingsViewModel.downloadQuality.collectAsState()
                             val skipSilence by settingsViewModel.skipSilence.collectAsState()
@@ -552,8 +551,6 @@ private fun AppRootContent(
                                     crossfadeSeconds = crossfadeSeconds,
                                     onCrossfadeEnabledChange = settingsViewModel::setCrossfadeEnabled,
                                     onCrossfadeSecondsChange = settingsViewModel::setCrossfadeSeconds,
-                                    crossfadeDjMode = crossfadeDjMode,
-                                    onCrossfadeDjModeChange = settingsViewModel::setCrossfadeDjMode,
                                     streamQuality = streamQuality,
                                     downloadQuality = downloadQuality,
                                     skipSilence = skipSilence,

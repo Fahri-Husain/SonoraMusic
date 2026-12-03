@@ -191,8 +191,6 @@ fun SettingsScreen(
     crossfadeSeconds: Int,
     onCrossfadeEnabledChange: (Boolean) -> Unit,
     onCrossfadeSecondsChange: (Int) -> Unit,
-    crossfadeDjMode: Boolean,
-    onCrossfadeDjModeChange: (Boolean) -> Unit,
     streamQuality: AudioQuality,
     downloadQuality: AudioQuality,
     skipSilence: Boolean,
@@ -334,31 +332,6 @@ fun SettingsScreen(
                     )
 
                     SettingsSection(title = "Pemutaran") {
-                        // Transisi ala DJ hanya ada selama Crossfade menyala: muncul (sudah aktif, lihat
-                        // SettingsRepository.setCrossfadeEnabled) dan bisa dimatikan sendiri, lalu hilang
-                        // dari baris begitu Crossfade dimatikan. Garis pemisahnya ikut di dalam blok ini
-                        // supaya tidak tertinggal saat barisnya tersembunyi.
-                        AnimatedVisibility(
-                            visible = crossfadeEnabled,
-                            enter = expandVertically() + fadeIn(),
-                            exit = shrinkVertically() + fadeOut()
-                        ) {
-                            Column {
-                                SettingsItem(
-                                    icon = SettingsIcons.Sliders,
-                                    title = "Transisi ala DJ",
-                                    subtitle = "Lagu lama diredam, lagu baru dibuka bertahap",
-                                    trailing = {
-                                        SonoraSwitch(
-                                            checked = crossfadeDjMode,
-                                            onCheckedChange = onCrossfadeDjModeChange,
-                                            label = "Transisi ala DJ"
-                                        )
-                                    }
-                                )
-                                SettingsDivider()
-                            }
-                        }
                         SettingsItem(
                             icon = SettingsIcons.SkipSilence,
                             title = "Lewati bagian senyap",

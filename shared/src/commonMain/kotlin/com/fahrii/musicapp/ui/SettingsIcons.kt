@@ -19,11 +19,6 @@ import kotlin.math.sin
  */
 object SettingsIcons {
 
-    /** Dua tuas mixer: Transisi ala DJ. */
-    val Sliders: ImageVector by lazy {
-        line("Sliders", "M4 7h10M18 7h2M4 17h2M10 17h10", circle(16f, 7f, 2f), circle(8f, 17f, 2f))
-    }
-
     /** Tiga tuas vertikal dengan knob: Equalizer. */
     val Equalizer: ImageVector by lazy {
         line(

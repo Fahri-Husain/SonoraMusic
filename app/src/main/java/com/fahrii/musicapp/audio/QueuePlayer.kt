@@ -299,7 +299,6 @@ class QueuePlayer(
         outgoing = null
         factory.release(out)
         fadeOut = 1f; fadeIn = 1f
-        current?.filter?.enabled = false
         applyVolumes()
         refreshPrecache()
     }

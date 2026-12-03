@@ -1,6 +1,8 @@
 package com.fahrii.musicapp.ui
 
 import androidx.activity.compose.BackHandler
+import androidx.compose.animation.core.Animatable
+import androidx.compose.animation.core.FastOutSlowInEasing
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.tween
 import kotlinx.coroutines.CancellationException
@@ -27,6 +29,7 @@ import androidx.compose.foundation.layout.statusBars
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.itemsIndexed
+import androidx.compose.foundation.lazy.LazyListState
 import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
@@ -213,6 +216,33 @@ fun ReplayScreen(
     val lastMonth = if (year == today.year) today.monthValue else 12
     val shownMonth = month.coerceIn(1, lastMonth)
 
+    // Isi bulan baru memudar masuk sambil bergeser dari arah bulannya (bulan lebih baru dari kanan,
+    // lebih lama dari kiri), sama seperti pindah tab di Koleksi
+    val periodKey = year * 12 + shownMonth
+    var slideDir by remember { mutableIntStateOf(1) }
+    var animateMonth by remember { mutableStateOf(false) }
+    val enter = remember(periodKey) { Animatable(if (animateMonth) 0f else 1f) }
+    LaunchedEffect(periodKey) {
+        if (animateMonth) enter.animateTo(1f, tween(320, easing = FastOutSlowInEasing))
+    }
+    val monthEnter = Modifier.graphicsLayer {
+        alpha = enter.value
+        translationX = (1f - enter.value) * 40.dp.toPx() * slideDir
+    }
+    fun selectMonth(newYear: Int, newMonth: Int) {
+        val to = newYear * 12 + newMonth
+        if (to == periodKey) return
+        slideDir = if (to > periodKey) 1 else -1
+        animateMonth = true
+        year = newYear
+        month = newMonth
+    }
+
+    // Posisi geser baris artis, lagu, dan album dimulai dari kiri lagi tiap pindah bulan
+    val artistsRowState = rememberSaveable(periodKey, saver = LazyListState.Saver) { LazyListState() }
+    val songsRowState = rememberSaveable(periodKey, saver = LazyListState.Saver) { LazyListState() }
+    val albumsRowState = rememberSaveable(periodKey, saver = LazyListState.Saver) { LazyListState() }
+
     val monthStats = stats[monthKey(year, shownMonth)] ?: MonthStats()
     // Halaman Replay menampilkan sebagian teratas (10 artis, 12 lagu, 10 album); sisanya
     // lengkap ada di daftar yang dibuka lewat panah di samping judul
@@ -340,9 +370,11 @@ fun ReplayScreen(
                             year = year,
                             years = years,
                             onSelect = { y ->
-                                year = y
-                                month = if (y == today.year) today.monthValue
-                                else (1..12).lastOrNull { stats.containsKey(monthKey(y, it)) } ?: 12
+                                selectMonth(
+                                    y,
+                                    if (y == today.year) today.monthValue
+                                    else (1..12).lastOrNull { stats.containsKey(monthKey(y, it)) } ?: 12
+                                )
                             }
                         )
                     }
@@ -364,7 +396,7 @@ fun ReplayScreen(
                                 fontSize = 18.sp,
                                 fontWeight = FontWeight.SemiBold,
                                 color = if (m == shownMonth) Sonora.Ink else Muted,
-                                modifier = Modifier.clickable { month = m }
+                                modifier = Modifier.clickable { selectMonth(year, m) }
                             )
                         }
                     }
@@ -383,7 +415,7 @@ fun ReplayScreen(
                             },
                             fontSize = 22.sp,
                             lineHeight = 28.sp,
-                            modifier = Modifier.padding(start = 20.dp, end = 20.dp, top = 40.dp, bottom = 28.dp)
+                            modifier = monthEnter.padding(start = 20.dp, end = 20.dp, top = 40.dp, bottom = 28.dp)
                         )
                     } else {
                         Text(
@@ -391,7 +423,7 @@ fun ReplayScreen(
                             fontSize = 22.sp,
                             lineHeight = 28.sp,
                             color = Muted,
-                            modifier = Modifier.padding(start = 20.dp, end = 20.dp, top = 56.dp)
+                            modifier = monthEnter.padding(start = 20.dp, end = 20.dp, top = 56.dp)
                         )
                     }
                 }
@@ -399,10 +431,14 @@ fun ReplayScreen(
                 if (hasData) {
                     if (topArtists.isNotEmpty()) {
                         item {
-                            SectionHeading("Your Top Artists", onSeeAll = { fullList = ReplayList.Artists })
+                            Box(modifier = monthEnter) {
+                                SectionHeading("Your Top Artists", onSeeAll = { fullList = ReplayList.Artists })
+                            }
                         }
                         item {
                             LazyRow(
+                                state = artistsRowState,
+                                modifier = monthEnter,
                                 contentPadding = PaddingValues(horizontal = 16.dp),
                                 horizontalArrangement = Arrangement.spacedBy(12.dp)
                             ) {
@@ -419,16 +455,20 @@ fun ReplayScreen(
                     }
 
                     item {
-                        SectionHeading(
-                            "Your Top Songs",
-                            topPadding = 32.dp,
-                            onSeeAll = { fullList = ReplayList.Songs }
-                        )
+                        Box(modifier = monthEnter) {
+                            SectionHeading(
+                                "Your Top Songs",
+                                topPadding = 32.dp,
+                                onSeeAll = { fullList = ReplayList.Songs }
+                            )
+                        }
                     }
                     item {
                         val pageWidth = (LocalConfiguration.current.screenWidthDp - 40).dp
                         val queue = remember(topSongs) { topSongs.map { it.song } }
                         LazyRow(
+                            state = songsRowState,
+                            modifier = monthEnter,
                             contentPadding = PaddingValues(horizontal = 16.dp),
                             horizontalArrangement = Arrangement.spacedBy(16.dp)
                         ) {
@@ -460,14 +500,18 @@ fun ReplayScreen(
 
                     if (topAlbums.isNotEmpty()) {
                         item {
-                            SectionHeading(
-                                "Your Top Albums",
-                                topPadding = 32.dp,
-                                onSeeAll = { fullList = ReplayList.Albums }
-                            )
+                            Box(modifier = monthEnter) {
+                                SectionHeading(
+                                    "Your Top Albums",
+                                    topPadding = 32.dp,
+                                    onSeeAll = { fullList = ReplayList.Albums }
+                                )
+                            }
                         }
                         item {
                             LazyRow(
+                                state = albumsRowState,
+                                modifier = monthEnter,
                                 contentPadding = PaddingValues(horizontal = 16.dp),
                                 horizontalArrangement = Arrangement.spacedBy(12.dp)
                             ) {

@@ -7,13 +7,10 @@ import androidx.annotation.OptIn
 import androidx.media3.common.C
 import androidx.media3.common.Player
 import androidx.media3.common.util.UnstableApi
-import com.fahrii.musicapp.audio.BiquadFilter
 import com.fahrii.musicapp.audio.QueuePlayer
 import com.fahrii.musicapp.audio.TrackPlayer
 import com.fahrii.musicapp.data.SettingsRepository
 import kotlin.math.cos
-import kotlin.math.exp
-import kotlin.math.ln
 import kotlin.math.sin
 
 /**
@@ -41,7 +38,6 @@ class CrossfadeManager(
     private var fadeMs = 0L
     private var elapsedMs = 0L
     private var lastTickAt = 0L
-    private var dj = false
     private var outgoing: TrackPlayer? = null
     private var preparingShown = false
     private var released = false
@@ -145,21 +141,7 @@ class CrossfadeManager(
         fadeMs = durationMs
         elapsedMs = 0L
         lastTickAt = SystemClock.elapsedRealtime()
-        dj = settings.crossfadeDjMode()
         fading = true
-
-        if (dj) {
-            out.filter.apply {
-                filterType = BiquadFilter.FilterType.LOW_PASS
-                cutoffFrequencyHz = LPF_START_HZ
-                enabled = true
-            }
-            queue.currentTrack?.filter?.apply {
-                filterType = BiquadFilter.FilterType.HIGH_PASS
-                cutoffFrequencyHz = HPF_START_HZ
-                enabled = true
-            }
-        }
     }
 
     private fun stepFade() {
@@ -175,28 +157,14 @@ class CrossfadeManager(
         // c² + s² = 1, jadi jumlah volume keduanya tetap 1 sepanjang transisi
         queue.setFade(c * c, s * s)
 
-        if (dj) {
-            val sig = sigmoid(p)
-            outgoing?.filter?.cutoffFrequencyHz = exponentialInterpolate(LPF_START_HZ, LPF_END_HZ, sig)
-            queue.currentTrack?.filter?.cutoffFrequencyHz = exponentialInterpolate(HPF_START_HZ, HPF_END_HZ, sig)
-        }
         if (p >= 1f) finish()
     }
 
     private fun finish() {
         fading = false
         outgoing = null
-        queue.finishCrossfade() // buang pemutar lama, matikan filter pemutar baru
+        queue.finishCrossfade() // buang pemutar lama
         CrossfadeState.setCrossfading(false)
-    }
-
-    /** Kurva S: datar di awal dan akhir, curam di tengah, seperti crossfader mixer DJ. */
-    private fun sigmoid(t: Float): Float = 1f / (1f + exp(-DJ_FILTER_SIGMOID_K * (t - 0.5f)))
-
-    /** Interpolasi eksponensial; terdengar merata karena telinga mendengar frekuensi secara logaritmik. */
-    private fun exponentialInterpolate(start: Float, end: Float, t: Float): Float {
-        if (start <= 0f || end <= 0f) return end
-        return exp(ln(start) + (ln(end) - ln(start)) * t)
     }
 
     private companion object {
@@ -207,12 +175,6 @@ class CrossfadeManager(
 
         /** Berapa lama sebelum fade label "Crossfading" sudah tampil di lagu lama. Ubah sesuai selera. */
         const val LABEL_LEAD_MS = 3_000L
-
-        const val DJ_FILTER_SIGMOID_K = 6f
-        const val LPF_START_HZ = 20000f
-        const val LPF_END_HZ = 200f
-        const val HPF_START_HZ = 2000f
-        const val HPF_END_HZ = 20f
         val HALF_PI = (Math.PI / 2).toFloat()
     }
 }

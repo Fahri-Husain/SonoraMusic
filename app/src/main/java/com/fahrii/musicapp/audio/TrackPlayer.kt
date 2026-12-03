@@ -10,11 +10,10 @@ import androidx.media3.datasource.DataSource
 import androidx.media3.exoplayer.ExoPlayer
 import androidx.media3.exoplayer.source.DefaultMediaSourceFactory
 
-/** Satu lagu = satu ExoPlayer, dengan filter DJ dan penyama volume miliknya sendiri. */
+/** Satu lagu = satu ExoPlayer, dengan penyama volume miliknya sendiri. */
 @OptIn(UnstableApi::class)
 class TrackPlayer(
     val player: ExoPlayer,
-    val filter: CrossfadeFilterAudioProcessor,
     val normalizer: LoudnessNormalizerAudioProcessor
 )
 
@@ -32,9 +31,8 @@ class TrackPlayerFactory(
 
     /** Buat pemutar untuk [item] dan langsung prepare (tanpa play): inilah "precache". */
     fun create(item: MediaItem): TrackPlayer {
-        val filter = CrossfadeFilterAudioProcessor()
         val normalizer = LoudnessNormalizerAudioProcessor().also { it.enabled = normalize }
-        val player = ExoPlayer.Builder(context, DjFilterRenderersFactory(context, filter, normalizer))
+        val player = ExoPlayer.Builder(context, NormalizerRenderersFactory(context, normalizer))
             .setMediaSourceFactory(DefaultMediaSourceFactory(dataSourceFactory))
             .setAudioAttributes(
                 AudioAttributes.Builder()
@@ -49,7 +47,7 @@ class TrackPlayerFactory(
         equalizer?.attach(player)
         player.setMediaItem(item)
         player.prepare()
-        return TrackPlayer(player, filter, normalizer).also { live += it }
+        return TrackPlayer(player, normalizer).also { live += it }
     }
 
     fun release(track: TrackPlayer) {
