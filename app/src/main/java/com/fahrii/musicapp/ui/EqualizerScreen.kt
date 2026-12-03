@@ -108,23 +108,29 @@ fun EqualizerScreen(
             contentPadding = PaddingValues(
                 start = 16.dp,
                 end = 16.dp,
-                top = statusBarTop + 56.dp,
+                top = statusBarTop + 8.dp,
                 bottom = LocalBottomInset.current + 16.dp
             )
         ) {
             item {
                 Column(verticalArrangement = Arrangement.spacedBy(24.dp)) {
-                    Text(
-                        text = "Equalizer",
-                        fontFamily = outfitFamily(),
-                        fontSize = 26.sp,
-                        lineHeight = 32.sp,
-                        fontWeight = FontWeight.SemiBold,
-                        letterSpacing = (-0.5).sp,
+                    // Judul sejajar dengan tombol kembali, polanya sama dengan halaman Setting
+                    Box(
                         modifier = Modifier
-                            .padding(horizontal = 6.dp)
-                            .onGloballyPositioned { titleBottom = it.boundsInRoot().bottom }
-                    )
+                            .fillMaxWidth()
+                            .height(40.dp)
+                            .padding(start = 48.dp)
+                            .onGloballyPositioned { titleBottom = it.boundsInRoot().bottom },
+                        contentAlignment = Alignment.CenterStart
+                    ) {
+                        Text(
+                            text = "Equalizer",
+                            fontFamily = outfitFamily(),
+                            fontSize = 22.sp,
+                            fontWeight = FontWeight.SemiBold,
+                            letterSpacing = (-0.5).sp
+                        )
+                    }
 
                     // Saklar utama
                     EqCard {

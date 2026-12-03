@@ -28,6 +28,7 @@ import androidx.compose.ui.graphics.Path
 import androidx.compose.ui.graphics.Shape
 import androidx.compose.ui.unit.Constraints
 import androidx.compose.ui.unit.Density
+import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.util.lerp
@@ -219,6 +220,41 @@ object CoverMorphShape : Shape {
             )
         )
     }
+}
+
+/**
+ * Versi [CoverMorphShape] untuk cover yang tetap kotak (Opsi 3): sudut 8 dp di mini player membesar
+ * mulus menjadi [endRadius] saat cover terbang ke halaman Sedang Diputar, dan sebaliknya.
+ * Seperti [CoverMorphShape], bentuknya hanya bergantung pada lebar cover.
+ */
+class CoverSquareMorphShape(private val endRadius: Dp) : Shape {
+    override fun createOutline(
+        size: Size,
+        layoutDirection: LayoutDirection,
+        density: Density
+    ): Outline {
+        val width = minOf(size.width, size.height)
+        val miniPx = with(density) { MINI_COVER_DP.dp.toPx() }
+        val rangePx = with(density) { MORPH_RANGE_DP.dp.toPx() }
+        val miniRadiusPx = with(density) { MINI_COVER_RADIUS_DP.dp.toPx() }
+        val endRadiusPx = with(density) { endRadius.toPx() }
+        val fraction = ((width - miniPx) / rangePx).coerceIn(0f, 1f)
+        val radius = lerp(miniRadiusPx, endRadiusPx, fraction)
+        return Outline.Rounded(
+            RoundRect(
+                left = 0f,
+                top = 0f,
+                right = size.width,
+                bottom = size.height,
+                cornerRadius = CornerRadius(radius, radius)
+            )
+        )
+    }
+
+    override fun equals(other: Any?): Boolean =
+        other is CoverSquareMorphShape && other.endRadius == endRadius
+
+    override fun hashCode(): Int = endRadius.hashCode()
 }
 
 /**

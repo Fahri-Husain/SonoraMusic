@@ -106,6 +106,7 @@ private val CardTrack: Color get() = CardInk.copy(alpha = if (CardDark) 0.25f el
 private val CardSurface: Color get() = if (CardDark) Color.White.copy(alpha = 0.07f) else Color.White.copy(alpha = 0.6f)
 
 private val CoverCorner = 24.dp // sudut cover
+private val CoverShape = CoverSquareMorphShape(CoverCorner) // sudut cover ikut morph dari/ke mini player
 private val FrameGap = 14.dp // jarak bingkai progres ke tepi cover
 private val FrameTouchInset = 6.dp // sentuhan sampai sejauh ini ke dalam cover masih dihitung sebagai seek bingkai
 private val FrameStroke = 3.dp
@@ -221,12 +222,21 @@ internal fun SquareCardBody(
                         animationSpec = tween(400),
                         label = "squareCover"
                     ) { url ->
+                        // Hanya cover lagu yang sedang tampil yang ikut transisi ke mini player. Cover lama
+                        // yang sedang memudar (saat lagu berganti) tidak boleh memakai kunci yang sama.
+                        val coverModifier = if (url == song.thumbnailUrl) {
+                            Modifier
+                                .fillMaxSize()
+                                .coverSharedElement(song.url)
+                                .clip(CoverShape)
+                        } else {
+                            Modifier.fillMaxSize()
+                        }
                         AsyncImage(
                             model = url,
                             contentDescription = song.title,
                             contentScale = ContentScale.Crop,
-                            modifier = Modifier
-                                .fillMaxSize()
+                            modifier = coverModifier
                                 .background(CardInk.copy(alpha = 0.10f))
                         )
                     }
