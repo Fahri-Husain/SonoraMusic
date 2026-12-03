@@ -63,6 +63,11 @@ object SettingsIcons {
 
     val Moon: ImageVector by lazy { line("Moon", "M20 14.5A8 8 0 0 1 9.5 4 8 8 0 1 0 20 14.5z") }
 
+    /** Bingkai foto bergunung: Wallpaper. */
+    val Image: ImageVector by lazy {
+        line("Image", "M4 5h16v14H4z", "M4 16l5-5 4 4 3-3 4 4", circle(15.5f, 9f, 1f))
+    }
+
     /** Denyut: AutoMix. */
     val Pulse: ImageVector by lazy { line("Pulse", "M3 12h4l3-7 4 14 3-7h4") }
 

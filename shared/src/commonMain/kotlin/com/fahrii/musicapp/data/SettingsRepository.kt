@@ -120,6 +120,16 @@ class SettingsRepository(private val store: KeyValueStore) {
     /** Warna accent pilihan user sebagai RGB 0xRRGGBB, atau null untuk hijau sage bawaan. */
     val accentColor: StateFlow<Int?> = _accentColor.asStateFlow()
 
+    private val _wallpaperPath = MutableStateFlow(
+        store.getString(KEY_WALLPAPER_PATH)?.takeIf { it.isNotEmpty() && java.io.File(it).exists() }
+    )
+    /** Path berkas wallpaper kustom (salinan di penyimpanan aplikasi), atau null bila tidak dipakai. */
+    val wallpaperPath: StateFlow<String?> = _wallpaperPath.asStateFlow()
+
+    private val _wallpaperBlur = MutableStateFlow(store.getInt(KEY_WALLPAPER_BLUR, 0).coerceIn(0, 100))
+    /** Tingkat blur wallpaper, 0..100. Bawaan: 0. */
+    val wallpaperBlur: StateFlow<Int> = _wallpaperBlur.asStateFlow()
+
     private val _lyricsFontSize = MutableStateFlow(
         runCatching { LyricsFontSize.valueOf(store.getString(KEY_LYRICS_FONT_SIZE) ?: "") }
             .getOrDefault(LyricsFontSize.MEDIUM)
@@ -238,6 +248,17 @@ class SettingsRepository(private val store: KeyValueStore) {
         store.putString(KEY_ACCENT_COLOR, rgb?.let { it.toString(16).padStart(6, '0').uppercase() } ?: "")
     }
 
+    fun setWallpaperPath(path: String?) {
+        _wallpaperPath.value = path
+        store.putString(KEY_WALLPAPER_PATH, path ?: "")
+    }
+
+    fun setWallpaperBlur(value: Int) {
+        val v = value.coerceIn(0, 100)
+        _wallpaperBlur.value = v
+        store.putInt(KEY_WALLPAPER_BLUR, v)
+    }
+
     fun setLyricsFontSize(size: LyricsFontSize) {
         _lyricsFontSize.value = size
         store.putString(KEY_LYRICS_FONT_SIZE, size.name)
@@ -326,6 +347,8 @@ class SettingsRepository(private val store: KeyValueStore) {
         private const val KEY_PLAYER_UI_STYLE = "player_ui_style"
         private const val KEY_THEME_MODE = "theme_mode"
         private const val KEY_ACCENT_COLOR = "accent_color"
+        private const val KEY_WALLPAPER_PATH = "wallpaper_path"
+        private const val KEY_WALLPAPER_BLUR = "wallpaper_blur"
         private const val KEY_LYRICS_FONT_SIZE = "lyrics_font_size"
         private const val KEY_LYRICS_BLUR = "lyrics_blur"
         private const val KEY_EQ_ENABLED = "eq_enabled"

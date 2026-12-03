@@ -208,6 +208,13 @@ private fun AppRootContent(
         CoverTransitionHost(modifier = Modifier.fillMaxSize()) {
             Box(modifier = Modifier.fillMaxSize()) {
 
+                // Wallpaper ikut tertangkap backdrop kaca, jadi mini player dan navigasi
+                // membiaskan wallpaper (bukan sekadar warna latar polos)
+                Box(modifier = Modifier.fillMaxSize().glassSource(backdrop)) {
+
+                // Wallpaper kustom hanya untuk Beranda dan Koleksi
+                WallpaperLayer(visible = route == ROUTE_HOME || route == ROUTE_LIBRARY)
+
                 CompositionLocalProvider(
                     LocalBottomInset provides bottomInset,
                     LocalSongMenu provides songMenu,
@@ -216,9 +223,7 @@ private fun AppRootContent(
                     NavHost(
                         navController = navController,
                         startDestination = ROUTE_HOME,
-                        modifier = Modifier
-                            .fillMaxSize()
-                            .glassSource(backdrop),
+                        modifier = Modifier.fillMaxSize(),
                         enterTransition = {
                             val dir = tabSlideDirection(initialState.destination.route, targetState.destination.route)
                             when {
@@ -529,6 +534,8 @@ private fun AppRootContent(
                             val playerUiStyle by settingsViewModel.playerUiStyle.collectAsState()
                             val themeMode by settingsViewModel.themeMode.collectAsState()
                             val accentColor by settingsViewModel.accentColor.collectAsState()
+                            val wallpaperPath by settingsViewModel.wallpaperPath.collectAsState()
+                            val wallpaperBlur by settingsViewModel.wallpaperBlur.collectAsState()
                             val lyricsFontSize by settingsViewModel.lyricsFontSize.collectAsState()
                             val lyricsBlur by settingsViewModel.lyricsBlur.collectAsState()
                             val sleepTimerEndAt by settingsViewModel.sleepTimerEndAt.collectAsState()
@@ -565,6 +572,11 @@ private fun AppRootContent(
                                     onThemeModeChange = settingsViewModel::setThemeMode,
                                     accentColor = accentColor,
                                     onAccentColorChange = settingsViewModel::setAccentColor,
+                                    wallpaperPath = wallpaperPath,
+                                    wallpaperBlur = wallpaperBlur,
+                                    onPickWallpaper = settingsViewModel::setWallpaper,
+                                    onClearWallpaper = settingsViewModel::clearWallpaper,
+                                    onWallpaperBlurChange = settingsViewModel::setWallpaperBlur,
                                     playerUiStyle = playerUiStyle,
                                     onPlayerUiStyleChange = settingsViewModel::setPlayerUiStyle,
                                     lyricsFontSize = lyricsFontSize,
@@ -699,6 +711,7 @@ private fun AppRootContent(
                             }
                         }
                     }
+                }
                 }
 
                 AnimatedVisibility(

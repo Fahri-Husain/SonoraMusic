@@ -1,6 +1,11 @@
 package com.fahrii.musicapp.ui
 
 import android.app.Application
+import android.graphics.Bitmap
+import android.graphics.BitmapFactory
+import android.graphics.Matrix
+import android.media.ExifInterface
+import android.widget.Toast
 import android.net.Uri
 import androidx.lifecycle.AndroidViewModel
 import androidx.lifecycle.viewModelScope
@@ -21,6 +26,7 @@ import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
 import java.io.File
 import com.fahrii.musicapp.data.getInstance
 import com.fahrii.musicapp.data.PlayerUiStyle
@@ -45,6 +51,8 @@ class SettingsViewModel(app: Application) : AndroidViewModel(app) {
     val playerUiStyle: StateFlow<PlayerUiStyle> = repo.playerUiStyle
     val themeMode: StateFlow<ThemeMode> = repo.themeMode
     val accentColor: StateFlow<Int?> = repo.accentColor
+    val wallpaperPath: StateFlow<String?> = repo.wallpaperPath
+    val wallpaperBlur: StateFlow<Int> = repo.wallpaperBlur
     val lyricsFontSize: StateFlow<LyricsFontSize> = repo.lyricsFontSize
     val lyricsBlur: StateFlow<Boolean> = repo.lyricsBlur
     val sleepTimerEndAt: StateFlow<Long> = repo.sleepTimerEndAt
@@ -100,6 +108,64 @@ class SettingsViewModel(app: Application) : AndroidViewModel(app) {
     fun setThemeMode(mode: ThemeMode) = repo.setThemeMode(mode)
 
     fun setAccentColor(rgb: Int?) = repo.setAccentColor(rgb)
+
+    fun setWallpaperBlur(value: Int) = repo.setWallpaperBlur(value)
+
+    /** Salin foto pilihan ke penyimpanan aplikasi (diperkecil), lalu pakai sebagai wallpaper. */
+    fun setWallpaper(uri: Uri) {
+        viewModelScope.launch(Dispatchers.IO) {
+            val dir = File(context.filesDir, "wallpaper").apply { mkdirs() }
+            val out = File(dir, "wallpaper_${System.currentTimeMillis()}.jpg")
+            val ok = runCatching { saveWallpaperFile(uri, out) }.getOrDefault(false)
+            if (!ok) {
+                out.delete()
+                withContext(Dispatchers.Main) {
+                    Toast.makeText(context, "Gagal memuat foto", Toast.LENGTH_SHORT).show()
+                }
+                return@launch
+            }
+            val old = repo.wallpaperPath.value
+            repo.setWallpaperPath(out.absolutePath)
+            old?.let { File(it).delete() }
+        }
+    }
+
+    fun clearWallpaper() {
+        val old = repo.wallpaperPath.value
+        repo.setWallpaperPath(null)
+        if (old != null) viewModelScope.launch(Dispatchers.IO) { File(old).delete() }
+    }
+
+    private fun saveWallpaperFile(uri: Uri, out: File): Boolean {
+        val resolver = context.contentResolver
+        val bounds = BitmapFactory.Options().apply { inJustDecodeBounds = true }
+        // Dengan inJustDecodeBounds, decodeStream selalu mengembalikan null: jangan dipakai sebagai tanda gagal
+        val boundsStream = resolver.openInputStream(uri) ?: return false
+        boundsStream.use { BitmapFactory.decodeStream(it, null, bounds) }
+        if (bounds.outWidth <= 0 || bounds.outHeight <= 0) return false
+
+        var sample = 1
+        while (maxOf(bounds.outWidth, bounds.outHeight) / sample > WALLPAPER_MAX_PX * 2) sample *= 2
+        val decoded = resolver.openInputStream(uri)?.use {
+            BitmapFactory.decodeStream(it, null, BitmapFactory.Options().apply { inSampleSize = sample })
+        } ?: return false
+
+        val rotation = resolver.openInputStream(uri)?.use {
+            when (ExifInterface(it).getAttributeInt(ExifInterface.TAG_ORIENTATION, ExifInterface.ORIENTATION_NORMAL)) {
+                ExifInterface.ORIENTATION_ROTATE_90 -> 90f
+                ExifInterface.ORIENTATION_ROTATE_180 -> 180f
+                ExifInterface.ORIENTATION_ROTATE_270 -> 270f
+                else -> 0f
+            }
+        } ?: 0f
+        val scale = minOf(1f, WALLPAPER_MAX_PX.toFloat() / maxOf(decoded.width, decoded.height))
+        val matrix = Matrix().apply { postRotate(rotation); postScale(scale, scale) }
+        val bitmap = Bitmap.createBitmap(decoded, 0, 0, decoded.width, decoded.height, matrix, true)
+        out.outputStream().use { bitmap.compress(Bitmap.CompressFormat.JPEG, 90, it) }
+        if (bitmap !== decoded) decoded.recycle()
+        bitmap.recycle()
+        return true
+    }
 
     fun setLyricsFontSize(size: LyricsFontSize) = repo.setLyricsFontSize(size)
 
@@ -170,3 +236,5 @@ class SettingsViewModel(app: Application) : AndroidViewModel(app) {
         const val COIL_CACHE_DIR = "image_cache"
     }
 }
+/** Sisi terpanjang wallpaper setelah diperkecil, supaya hemat memori dan penyimpanan. */
+private const val WALLPAPER_MAX_PX = 1920

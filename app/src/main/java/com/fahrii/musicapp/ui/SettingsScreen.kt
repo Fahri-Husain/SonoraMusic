@@ -1,5 +1,17 @@
 package com.fahrii.musicapp.ui
 
+import androidx.compose.ui.platform.LocalConfiguration
+import androidx.compose.ui.draw.blur
+import androidx.compose.ui.draw.BlurredEdgeTreatment
+import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.material3.Slider
+import androidx.compose.material3.SliderDefaults
+import androidx.activity.result.PickVisualMediaRequest
+import coil.compose.AsyncImage
+import androidx.compose.ui.layout.ContentScale
+import androidx.compose.foundation.layout.aspectRatio
+import java.io.File
+import android.os.Build
 import android.content.Context
 import android.content.ContextWrapper
 import android.content.Intent
@@ -199,6 +211,11 @@ fun SettingsScreen(
     onThemeModeChange: (ThemeMode) -> Unit,
     accentColor: Int?,
     onAccentColorChange: (Int?) -> Unit,
+    wallpaperPath: String?,
+    wallpaperBlur: Int,
+    onPickWallpaper: (Uri) -> Unit,
+    onClearWallpaper: () -> Unit,
+    onWallpaperBlurChange: (Int) -> Unit,
     playerUiStyle: PlayerUiStyle,
     onPlayerUiStyleChange: (PlayerUiStyle) -> Unit,
     lyricsFontSize: LyricsFontSize,
@@ -423,6 +440,31 @@ fun SettingsScreen(
                                     onAccentColorChange(it)
                                     accentDialog = false
                                 }
+                            )
+                        }
+                        SettingsDivider()
+                        var wallpaperDialog by remember { mutableStateOf(false) }
+                        SettingsItem(
+                            icon = SettingsIcons.Image,
+                            title = "Wallpaper",
+                            singleLine = true,
+                            onClick = { wallpaperDialog = true },
+                            trailing = {
+                                Text(
+                                    text = if (wallpaperPath != null) "Aktif" else "Mati",
+                                    fontSize = 13.sp,
+                                    color = Sonora.TextSecondary
+                                )
+                            }
+                        )
+                        if (wallpaperDialog) {
+                            WallpaperDialog(
+                                path = wallpaperPath,
+                                blur = wallpaperBlur,
+                                onPick = onPickWallpaper,
+                                onClear = onClearWallpaper,
+                                onBlurChange = onWallpaperBlurChange,
+                                onDismiss = { wallpaperDialog = false }
                             )
                         }
                         SettingsDivider()
@@ -1142,6 +1184,157 @@ private val AccentPresets = listOf(
     0x8FC8E6, 0x4C7DF0, 0xA06FD0, 0xEF6C9B, 0xEF5350,
     0xF5A142, 0xFFC928, 0x66BB6A, 0x26A69A, 0xBDBDBD
 )
+
+/** Pilih foto dari galeri untuk wallpaper Beranda dan Koleksi, plus blur dan kepekatan lapisan latar. */
+@Composable
+private fun WallpaperDialog(
+    path: String?,
+    blur: Int,
+    onPick: (Uri) -> Unit,
+    onClear: () -> Unit,
+    onBlurChange: (Int) -> Unit,
+    onDismiss: () -> Unit
+) {
+    // Pemilih foto bawaan sistem: tidak butuh izin penyimpanan
+    val picker = rememberLauncherForActivityResult(ActivityResultContracts.PickVisualMedia()) { uri ->
+        if (uri != null) onPick(uri)
+    }
+    val sliderColors = SliderDefaults.colors(
+        thumbColor = Sonora.AccentFill,
+        activeTrackColor = Sonora.AccentFill,
+        inactiveTrackColor = Sonora.Ink.copy(alpha = 0.15f)
+    )
+    val blurSupported = Build.VERSION.SDK_INT >= Build.VERSION_CODES.S
+
+    AlertDialog(
+        onDismissRequest = onDismiss,
+        containerColor = Sonora.SurfaceHigh,
+        shape = RoundedCornerShape(28.dp),
+        title = { Text("Wallpaper", fontWeight = FontWeight.SemiBold, color = Sonora.Ink) },
+        text = {
+            Column(
+                modifier = Modifier.verticalScroll(rememberScrollState()),
+                verticalArrangement = Arrangement.spacedBy(12.dp)
+            ) {
+                // Pratinjau berbentuk layar ponsel: blur dan lapisan latar ikut slider, ditambah
+                // contoh kartu supaya kelihatan teks tetap terbaca atau tidak
+                val previewHeight = 220.dp
+                val screenHeightDp = LocalConfiguration.current.screenHeightDp
+                Box(
+                    modifier = Modifier
+                        .align(Alignment.CenterHorizontally)
+                        .height(previewHeight)
+                        .aspectRatio(9f / 16f)
+                        .clip(RoundedCornerShape(16.dp))
+                        .background(Sonora.Background),
+                    contentAlignment = Alignment.Center
+                ) {
+                    if (path != null) {
+                        AsyncImage(
+                            model = File(path),
+                            contentDescription = "Pratinjau wallpaper",
+                            contentScale = ContentScale.Crop,
+                            modifier = Modifier
+                                .fillMaxSize()
+                                .blur(
+                                    (wallpaperBlurDp(blur) * previewHeight.value / screenHeightDp).dp,
+                                    BlurredEdgeTreatment.Unbounded
+                                )
+                        )
+                        Box(Modifier.fillMaxSize().background(Sonora.Background.copy(alpha = wallpaperDimAlpha())))
+                        Column(
+                            modifier = Modifier.fillMaxSize().padding(10.dp),
+                            verticalArrangement = Arrangement.spacedBy(8.dp)
+                        ) {
+                            Box(
+                                Modifier
+                                    .padding(top = 4.dp)
+                                    .width(52.dp)
+                                    .height(8.dp)
+                                    .clip(RoundedCornerShape(4.dp))
+                                    .background(Sonora.Ink)
+                            )
+                            repeat(2) {
+                                Column(
+                                    modifier = Modifier
+                                        .fillMaxWidth()
+                                        .clip(RoundedCornerShape(10.dp))
+                                        .background(Sonora.Surface)
+                                        .padding(8.dp),
+                                    verticalArrangement = Arrangement.spacedBy(5.dp)
+                                ) {
+                                    Box(
+                                        Modifier
+                                            .fillMaxWidth(0.7f)
+                                            .height(6.dp)
+                                            .clip(RoundedCornerShape(3.dp))
+                                            .background(Sonora.Ink)
+                                    )
+                                    Box(
+                                        Modifier
+                                            .fillMaxWidth(0.45f)
+                                            .height(5.dp)
+                                            .clip(RoundedCornerShape(3.dp))
+                                            .background(Sonora.TextSecondary)
+                                    )
+                                }
+                            }
+                        }
+                    } else {
+                        Text(
+                            "Belum ada wallpaper",
+                            fontSize = 13.sp,
+                            color = Sonora.TextSecondary,
+                            textAlign = TextAlign.Center,
+                            modifier = Modifier.padding(12.dp)
+                        )
+                    }
+                }
+                Text(
+                    text = "Berlaku di Beranda dan Koleksi. Latar digelapkan otomatis supaya teks tetap terbaca.",
+                    fontSize = 13.sp,
+                    color = Sonora.TextSecondary
+                )
+                TextButton(
+                    onClick = {
+                        picker.launch(PickVisualMediaRequest(ActivityResultContracts.PickVisualMedia.ImageOnly))
+                    }
+                ) {
+                    Text(
+                        if (path == null) "Pilih dari galeri" else "Ganti foto",
+                        color = Sonora.Ink,
+                        fontWeight = FontWeight.SemiBold
+                    )
+                }
+                if (path != null) {
+                    Column {
+                        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
+                            Text(
+                                if (blurSupported) "Blur" else "Blur (butuh Android 12+)",
+                                fontSize = 14.sp,
+                                color = Sonora.Ink
+                            )
+                            Text("$blur%", fontSize = 13.sp, color = Sonora.TextSecondary)
+                        }
+                        Slider(
+                            value = blur.toFloat(),
+                            onValueChange = { onBlurChange(it.roundToInt()) },
+                            valueRange = 0f..100f,
+                            enabled = blurSupported,
+                            colors = sliderColors
+                        )
+                    }
+                }
+            }
+        },
+        confirmButton = {
+            TextButton(onClick = onDismiss) { Text("Selesai", color = Sonora.Ink) }
+        },
+        dismissButton = if (path != null) {
+            { TextButton(onClick = onClear) { Text("Hapus wallpaper", color = Sonora.TextSecondary) } }
+        } else null
+    )
+}
 
 /**
  * Dialog pemilih warna accent: bulatan preset dan kolom HEX. Warna yang dipilih disesuaikan
