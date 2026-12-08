@@ -257,6 +257,16 @@ class CoverSquareMorphShape(private val endRadius: Dp) : Shape {
     override fun hashCode(): Int = endRadius.hashCode()
 }
 
+/** Sudut cover kotak Opsi 3 di halaman Sedang Diputar. */
+internal val SquareCoverCorner = 24.dp
+
+/**
+ * Bentuk cover Opsi 3. Dipakai di halaman Sedang Diputar DAN di mini player saat Opsi 3 aktif:
+ * saat pemutar ditutup, cover terbang memakai bentuk dari sisi tujuan (mini player), jadi kalau
+ * mini player memakai [CoverMorphShape] cover langsung berubah bulat begitu dilepas.
+ */
+internal val SquareCoverMorphShape = CoverSquareMorphShape(SquareCoverCorner)
+
 /**
  * Mengecilkan cover sebesar [scale] (0..1) di tengah areanya, lewat LAYOUT (bukan graphicsLayer)
  * supaya ukuran shared element ikut mengecil. Dengan begitu saat layar dilepas dan cover terbang

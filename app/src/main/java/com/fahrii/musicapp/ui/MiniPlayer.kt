@@ -26,15 +26,23 @@ import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.collectAsState
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.Shape
+import androidx.compose.ui.platform.LocalContext
+import com.fahrii.musicapp.data.PlayerUiStyle
+import com.fahrii.musicapp.data.SettingsRepository
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import coil.compose.AsyncImage
+import com.fahrii.musicapp.data.getInstance
 
 /** Isi bagian lagu di mini player (cover, judul, subjudul). Kuncinya URL lagu: ganti lagu = animasi. */
 private data class MiniSongInfo(
@@ -54,6 +62,14 @@ fun MiniPlayer(
     modifier: Modifier = Modifier
 ) {
     val palette = LocalSonoraPalette.current
+    // Saat pemutar ditutup, cover terbang memakai bentuk dari sisi mini player. Opsi 3 punya cover
+    // kotak bersudut, jadi mini player harus memakai morph kotak juga, bukan morph ke lingkaran.
+    val appContext = LocalContext.current.applicationContext
+    val playerStyle by remember(appContext) {
+        SettingsRepository.getInstance(appContext).playerUiStyle
+    }.collectAsState()
+    val coverShape: Shape =
+        if (playerStyle == PlayerUiStyle.OPTION_3) SquareCoverMorphShape else CoverMorphShape
     val song = state.currentSong ?: return
 
     val artist = artistLabel(song)
@@ -114,7 +130,7 @@ fun MiniPlayer(
                     modifier = Modifier
                         .size(44.dp)
                         .coverSharedElement(shown.url)
-                        .clip(CoverMorphShape),
+                        .clip(coverShape),
                     contentScale = ContentScale.Crop
                 )
                 Spacer(Modifier.width(12.dp))

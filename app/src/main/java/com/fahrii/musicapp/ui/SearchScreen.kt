@@ -128,21 +128,16 @@ fun SearchScreen(
                         viewModel.onQueryChange(text)
                         viewModel.search(saveToHistory = true)
                     },
-                    onRemove = viewModel::removeFromHistory,
+                    onFill = viewModel::fillQuery,
                     onClearAll = viewModel::clearHistory
                 )
 
                 showSuggestions -> SuggestionList(
-                    query = state.query,
                     suggestions = state.suggestions,
                     textSuggestions = state.textSuggestions,
                     loading = state.suggestionsLoading,
                     currentSongUrl = currentSongUrl,
                     isPlaying = isPlaying,
-                    onSearchAll = {
-                        dismissKeyboard()
-                        viewModel.search(saveToHistory = true)
-                    },
                     // Ketuk teks: langsung cari dan tampilkan daftar hasil (tidak memutar apa pun)
                     onSearchText = { text ->
                         dismissKeyboard()
@@ -452,15 +447,15 @@ private const val MAX_SUGGESTIONS = 6
 /** Jumlah saran teks (dengan panah ↗) yang tampil di bawah saran lagu. */
 private const val MAX_TEXT_SUGGESTIONS = 6
 
-/** Jumlah riwayat yang ditampilkan; sisanya tetap tersimpan, tapi layar disisakan kosong di bawahnya. */
-private const val MAX_HISTORY_SHOWN = 7
+/** Jumlah riwayat yang ditampilkan (daftar bisa digulir); penyimpanan menyimpan maksimal 20. */
+private const val MAX_HISTORY_SHOWN = 20
 
-/** Riwayat pencarian: ketuk untuk mencari lagi, X untuk menghapus satu, "Hapus semua" untuk semuanya. */
+/** Riwayat pencarian: ketuk teks untuk mencari lagi, panah ↗ untuk mengisi kotak, judul untuk menghapus semua. */
 @Composable
 private fun HistoryList(
     entries: List<String>,
     onPick: (String) -> Unit,
-    onRemove: (String) -> Unit,
+    onFill: (String) -> Unit,
     onClearAll: () -> Unit
 ) {
     if (entries.isEmpty()) {
@@ -476,29 +471,22 @@ private fun HistoryList(
 
     // Tinggi mengikuti isi (tidak memenuhi layar): sisa layar di bawah daftar jadi area kosong
     // yang bisa diketuk untuk mereset pencarian
-    LazyColumn(modifier = Modifier.fillMaxWidth()) {
+    LazyColumn(
+        modifier = Modifier.fillMaxWidth(),
+        contentPadding = PaddingValues(bottom = LocalBottomInset.current)
+    ) {
         item {
-            Row(
-                modifier = Modifier.fillMaxWidth().padding(top = 8.dp, bottom = 4.dp),
-                verticalAlignment = Alignment.CenterVertically
-            ) {
-                Text(
-                    text = "Pencarian terakhir",
-                    fontFamily = outfitFamily(),
-                    fontSize = 18.sp,
-                    fontWeight = FontWeight.Bold,
-                    modifier = Modifier.weight(1f)
-                )
-                Text(
-                    text = "Hapus semua",
-                    fontSize = 13.sp,
-                    color = Sonora.TextSecondary,
-                    modifier = Modifier
-                        .clip(RoundedCornerShape(8.dp))
-                        .clickable(onClick = onClearAll)
-                        .padding(horizontal = 8.dp, vertical = 6.dp)
-                )
-            }
+            // Judul sekaligus tombol: ketuk untuk menghapus seluruh riwayat
+            Text(
+                text = "Hapus riwayat pencarian",
+                fontSize = 17.sp,
+                fontWeight = FontWeight.Medium,
+                color = Sonora.Ink,
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .clickable(onClick = onClearAll)
+                    .padding(vertical = 16.dp, horizontal = 4.dp)
+            )
         }
         items(entries.take(MAX_HISTORY_SHOWN), key = { it }) { query ->
             Row(
@@ -511,28 +499,29 @@ private fun HistoryList(
                 Icon(
                     imageVector = AppIcons.History,
                     contentDescription = null,
-                    tint = Sonora.TextSecondary,
-                    modifier = Modifier.padding(start = 4.dp).size(20.dp)
+                    tint = Sonora.Ink,
+                    modifier = Modifier.padding(start = 4.dp).size(24.dp)
                 )
                 Text(
                     text = query,
                     fontSize = 16.sp,
                     maxLines = 1,
                     overflow = TextOverflow.Ellipsis,
-                    modifier = Modifier.weight(1f).padding(horizontal = 16.dp, vertical = 10.dp)
+                    modifier = Modifier.weight(1f).padding(horizontal = 24.dp, vertical = 10.dp)
                 )
+                // Panah ↗: hanya mengisi kotak pencarian dengan riwayat ini, belum mencari
                 Box(
                     modifier = Modifier
-                        .size(40.dp)
+                        .size(44.dp)
                         .clip(CircleShape)
-                        .clickable { onRemove(query) },
+                        .clickable { onFill(query) },
                     contentAlignment = Alignment.Center
                 ) {
                     Icon(
-                        painter = painterResource(R.drawable.ic_clear),
-                        contentDescription = "Hapus dari riwayat",
-                        tint = Sonora.TextSecondary,
-                        modifier = Modifier.size(16.dp)
+                        imageVector = AppIcons.FillQuery,
+                        contentDescription = "Isi kotak pencarian",
+                        tint = Sonora.Ink,
+                        modifier = Modifier.size(20.dp)
                     )
                 }
             }
@@ -541,18 +530,16 @@ private fun HistoryList(
 }
 
 /**
- * Saran saat mengetik, seperti Spotify: baris pertama untuk mencari kata kunci itu,
- * di bawahnya beberapa lagu yang cocok (ketuk untuk langsung memutar).
+ * Saran saat mengetik: beberapa lagu yang cocok (ketuk untuk langsung memutar),
+ * lalu saran teks dengan panah ↗ di bawahnya.
  */
 @Composable
 private fun SuggestionList(
-    query: String,
     suggestions: List<Song>,
     textSuggestions: List<String>,
     loading: Boolean,
     currentSongUrl: String?,
     isPlaying: Boolean,
-    onSearchAll: () -> Unit,
     onSearchText: (String) -> Unit,
     onFillText: (String) -> Unit,
     onPick: (Int) -> Unit
@@ -562,30 +549,6 @@ private fun SuggestionList(
         contentPadding = PaddingValues(bottom = LocalBottomInset.current),
         verticalArrangement = Arrangement.spacedBy(4.dp)
     ) {
-        item {
-            Row(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .clickable(onClick = onSearchAll)
-                    .padding(vertical = 12.dp),
-                verticalAlignment = Alignment.CenterVertically
-            ) {
-                Icon(
-                    imageVector = AppIcons.Search,
-                    contentDescription = null,
-                    tint = Sonora.TextSecondary,
-                    modifier = Modifier.padding(start = 4.dp).size(20.dp)
-                )
-                Text(
-                    text = "Cari \"${query.trim()}\"",
-                    fontSize = 16.sp,
-                    maxLines = 1,
-                    overflow = TextOverflow.Ellipsis,
-                    modifier = Modifier.weight(1f).padding(start = 16.dp)
-                )
-            }
-        }
-
         if (loading && suggestions.isEmpty()) {
             item {
                 Box(

@@ -105,8 +105,8 @@ private val CardOnAccentFill: Color get() = Sonora.onAccentFill(Color(0xFF151517
 private val CardTrack: Color get() = CardInk.copy(alpha = if (CardDark) 0.25f else 0.20f) // abu-abu: bagian yang belum dilewati
 private val CardSurface: Color get() = if (CardDark) Color.White.copy(alpha = 0.07f) else Color.White.copy(alpha = 0.6f)
 
-private val CoverCorner = 24.dp // sudut cover
-private val CoverShape = CoverSquareMorphShape(CoverCorner) // sudut cover ikut morph dari/ke mini player
+private val CoverCorner = SquareCoverCorner // sudut cover
+private val CoverShape = SquareCoverMorphShape // sudut cover ikut morph dari/ke mini player (mini player memakai bentuk yang sama saat Opsi 3)
 private val FrameGap = 14.dp // jarak bingkai progres ke tepi cover
 private val FrameTouchInset = 6.dp // sentuhan sampai sejauh ini ke dalam cover masih dihitung sebagai seek bingkai
 private val FrameStroke = 3.dp
