@@ -433,8 +433,7 @@ private fun SectionTitle(title: String, onSeeAll: (() -> Unit)? = null) {
             Box(
                 modifier = Modifier
                     .size(40.dp)
-                    .clip(CircleShape)
-                    .clickable(onClick = onSeeAll),
+                    .pressClickable(shape = CircleShape, pressedScale = PRESS_SCALE_BUTTON, onClick = onSeeAll),
                 contentAlignment = Alignment.Center
             ) {
                 Icon(
@@ -478,7 +477,7 @@ private fun QuickPickCard(
     Box(
         modifier = modifier
             .height(QuickPickFrontHeight + QuickPickBackExtra)
-            .clip(cardShape)
+            .pressClickable(enabled = !loading, shape = cardShape, onClick = onOpen)
             .drawBehind {
                 val r = CornerRadius(QuickPickRadius.toPx())
                 val frontH = QuickPickFrontHeight.toPx()
@@ -499,7 +498,6 @@ private fun QuickPickCard(
                 )
                 drawRoundRect(Color.Black, size = Size(size.width, frontH), cornerRadius = r)
             }
-            .clickable(enabled = !loading, onClick = onOpen)
     ) {
         Box(
             modifier = Modifier
@@ -557,9 +555,8 @@ private fun QuickPickCard(
                 Box(
                     modifier = Modifier
                         .size(40.dp)
-                        .clip(CircleShape)
-                        .background(Color.White)
-                        .clickable(onClick = onPlay),
+                        .pressClickable(shape = CircleShape, pressedScale = PRESS_SCALE_BUTTON, onClick = onPlay)
+                        .background(Color.White),
                     contentAlignment = Alignment.Center
                 ) {
                     Icon(
@@ -767,7 +764,7 @@ private fun SongCard(song: Song, onClick: () -> Unit, modifier: Modifier = Modif
     val shape = RoundedCornerShape(14.dp)
     val palette = LocalSonoraPalette.current
 
-    Column(modifier = modifier.width(132.dp).clickable(onClick = onClick)) {
+    Column(modifier = modifier.width(132.dp).pressClickable(onClick = onClick)) {
         AsyncImage(
             model = song.thumbnailUrl,
             contentDescription = null,
@@ -812,10 +809,9 @@ private fun QuickPickChip(
     Row(
         modifier = modifier
             .height(56.dp)
-            .clip(shape)
+            .pressClickable(enabled = !loading, shape = shape, onClick = onClick)
             .background(palette.surface)
-            .border(1.dp, palette.border, shape)
-            .clickable(enabled = !loading, onClick = onClick),
+            .border(1.dp, palette.border, shape),
         verticalAlignment = Alignment.CenterVertically
     ) {
         Crossfade(targetState = loading, animationSpec = tween(320), label = "chipSwap") { isLoading ->
@@ -886,7 +882,7 @@ private fun TrendingList(
                         modifier = Modifier
                             .fillMaxWidth()
                             .height(56.dp)
-                            .clickable {
+                            .pressClickable(pressedScale = PRESS_SCALE_ROW) {
                                 if (isCurrent) onTogglePlay() else onPlay(playable, index, "Lagu Trending")
                             }
                             .padding(start = 20.dp, end = 8.dp),
@@ -919,11 +915,12 @@ private fun TrendingList(
                                 maxLines = 1
                             )
                         }
-                        Icon(
-                            imageVector = if (isCurrent && isPlaying) AppIcons.Pause else AppIcons.Play,
-                            contentDescription = if (isCurrent && isPlaying) "Jeda" else "Putar",
+                        PlayPauseIcon(
+                            isPlaying = isCurrent && isPlaying,
                             tint = Sonora.Ink,
-                            modifier = Modifier.padding(12.dp).size(20.dp)
+                            modifier = Modifier.padding(12.dp).size(20.dp),
+                            playDescription = "Putar",
+                            pauseDescription = "Jeda"
                         )
                     }
                 }
@@ -969,10 +966,9 @@ private fun GenrePill(genre: Genre, onClick: () -> Unit, modifier: Modifier = Mo
     Row(
         modifier = modifier
             .size(width = 124.dp, height = 44.dp)
-            .clip(shape)
+            .pressClickable(shape = shape, onClick = onClick)
             .background(palette.surface)
             .border(1.dp, palette.border, shape)
-            .clickable(onClick = onClick)
             .padding(horizontal = 12.dp),
         verticalAlignment = Alignment.CenterVertically
     ) {
@@ -1014,7 +1010,7 @@ private fun ArtistRow(rank: Int, artist: ArtistStat, subscribers: Long?, onClick
     Row(
         modifier = Modifier
             .fillMaxWidth()
-            .clickable(onClick = onClick)
+            .pressClickable(pressedScale = PRESS_SCALE_ROW, onClick = onClick)
             .padding(horizontal = 20.dp, vertical = 6.dp),
         verticalAlignment = Alignment.CenterVertically
     ) {

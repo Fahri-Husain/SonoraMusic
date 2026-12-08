@@ -225,9 +225,7 @@ private fun CollectionSongRow(
             .padding(vertical = 6.dp),
         verticalAlignment = Alignment.CenterVertically
     ) {
-        if (isCurrent && isPlaying) {
-            PlayingThumb(isPlaying = isPlaying, size = 44.dp)
-        } else {
+        PlayingThumbSwap(active = isCurrent && isPlaying, isPlaying = isPlaying, size = 44.dp) {
             AsyncImage(
                 model = song.thumbnailUrl,
                 contentDescription = null,

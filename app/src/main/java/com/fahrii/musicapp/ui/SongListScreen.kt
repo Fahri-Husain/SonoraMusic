@@ -119,9 +119,7 @@ fun SongListScreen(
                             .padding(vertical = 8.dp),
                         verticalAlignment = Alignment.CenterVertically
                     ) {
-                        if (isCurrent && isPlaying) {
-                            PlayingThumb(isPlaying = isPlaying, size = 48.dp)
-                        } else {
+                        PlayingThumbSwap(active = isCurrent && isPlaying, isPlaying = isPlaying, size = 48.dp) {
                             AsyncImage(
                                 model = song.thumbnailUrl,
                                 contentDescription = null,

@@ -1,0 +1,460 @@
+diff --git a/app/src/main/java/com/fahrii/musicapp/ui/AnimatedControls.kt b/app/src/main/java/com/fahrii/musicapp/ui/AnimatedControls.kt
+new file mode 100644
+index 0000000..bd1c3c3
+--- /dev/null
++++ b/app/src/main/java/com/fahrii/musicapp/ui/AnimatedControls.kt
+@@ -0,0 +1,143 @@
++package com.fahrii.musicapp.ui
++
++import androidx.compose.animation.AnimatedContent
++import androidx.compose.animation.Crossfade
++import androidx.compose.animation.SizeTransform
++import androidx.compose.animation.animateColorAsState
++import androidx.compose.animation.core.Animatable
++import androidx.compose.animation.core.Spring
++import androidx.compose.animation.core.animateFloatAsState
++import androidx.compose.animation.core.spring
++import androidx.compose.animation.core.tween
++import androidx.compose.animation.fadeIn
++import androidx.compose.animation.fadeOut
++import androidx.compose.animation.scaleIn
++import androidx.compose.animation.scaleOut
++import androidx.compose.animation.togetherWith
++import androidx.compose.foundation.LocalIndication
++import androidx.compose.foundation.clickable
++import androidx.compose.foundation.interaction.MutableInteractionSource
++import androidx.compose.foundation.interaction.collectIsPressedAsState
++import androidx.compose.material3.Icon
++import androidx.compose.runtime.Composable
++import androidx.compose.runtime.LaunchedEffect
++import androidx.compose.runtime.getValue
++import androidx.compose.runtime.mutableStateOf
++import androidx.compose.runtime.remember
++import androidx.compose.runtime.setValue
++import androidx.compose.ui.Modifier
++import androidx.compose.ui.composed
++import androidx.compose.ui.draw.clip
++import androidx.compose.ui.graphics.Color
++import androidx.compose.ui.graphics.RectangleShape
++import androidx.compose.ui.graphics.Shape
++import androidx.compose.ui.graphics.graphicsLayer
++
++/** Skala saat ditekan: kartu/ubin, baris selebar layar, dan tombol kecil. */
++internal const val PRESS_SCALE_CARD = 0.96f
++internal const val PRESS_SCALE_ROW = 0.98f
++internal const val PRESS_SCALE_BUTTON = 0.88f
++
++/**
++ * Pengganti `.clickable` yang juga mengecilkan elemen sedikit selagi ditekan lalu memantul kembali.
++ *
++ * Taruh di AWAL rantai modifier (sebelum background/border/padding), karena yang diskalakan hanya
++ * bagian yang digambar setelahnya. [shape] dipakai untuk memotong elemen dan ripple-nya, jadi
++ * `.clip(shape)` yang tadinya terpisah tidak perlu dipasang lagi. Pembatalan tekan (mis. karena
++ * baris digeser) ditangani oleh `clickable` sendiri lewat interactionSource.
++ */
++internal fun Modifier.pressClickable(
++    enabled: Boolean = true,
++    shape: Shape = RectangleShape,
++    pressedScale: Float = PRESS_SCALE_CARD,
++    onClick: () -> Unit
++): Modifier = composed {
++    val interaction = remember { MutableInteractionSource() }
++    val pressed by interaction.collectIsPressedAsState()
++    val scale by animateFloatAsState(
++        targetValue = if (pressed && enabled) pressedScale else 1f,
++        animationSpec = spring(dampingRatio = 0.6f, stiffness = 800f),
++        label = "pressScale"
++    )
++    this
++        .graphicsLayer {
++            scaleX = scale
++            scaleY = scale
++        }
++        .then(if (shape == RectangleShape) Modifier else Modifier.clip(shape))
++        .clickable(
++            interactionSource = interaction,
++            indication = LocalIndication.current,
++            enabled = enabled,
++            onClick = onClick
++        )
++}
++
++/** Ikon Play/Pause yang berganti dengan fade + sedikit skala, bukan langsung tukar. */
++@Composable
++internal fun PlayPauseIcon(
++    isPlaying: Boolean,
++    tint: Color,
++    modifier: Modifier = Modifier,
++    playDescription: String = "Play",
++    pauseDescription: String = "Pause"
++) {
++    AnimatedContent(
++        targetState = isPlaying,
++        transitionSpec = {
++            (fadeIn(tween(160, delayMillis = 40)) + scaleIn(tween(160, delayMillis = 40), initialScale = 0.6f)) togetherWith
++                (fadeOut(tween(100)) + scaleOut(tween(100), targetScale = 0.6f)) using
++                SizeTransform(clip = false)
++        },
++        label = "playPauseIcon"
++    ) { playing ->
++        Icon(
++            imageVector = if (playing) AppIcons.Pause else AppIcons.Play,
++            contentDescription = if (playing) pauseDescription else playDescription,
++            tint = tint,
++            modifier = modifier
++        )
++    }
++}
++
++/**
++ * Ikon hati tombol Suka: warnanya berubah halus, bentuk kosong<->isi memudar, dan hati memantul
++ * sebentar saat statusnya berganti. Pantulan tidak muncul saat pertama tampil, dan tidak muncul
++ * saat [songKey] ikut berubah (ganti lagu otomatis, bukan orang menekan tombol).
++ */
++@Composable
++internal fun LikeHeartIcon(
++    isLiked: Boolean,
++    likedTint: Color,
++    unlikedTint: Color,
++    modifier: Modifier = Modifier,
++    songKey: Any? = null
++) {
++    val tint by animateColorAsState(if (isLiked) likedTint else unlikedTint, tween(200), label = "heartTint")
++    val pop = remember { Animatable(1f) }
++    var lastLiked by remember { mutableStateOf(isLiked) }
++    var lastSongKey by remember { mutableStateOf(songKey) }
++
++    LaunchedEffect(isLiked, songKey) {
++        val likedChanged = lastLiked != isLiked
++        val songChanged = lastSongKey != songKey
++        lastLiked = isLiked
++        lastSongKey = songKey
++        if (likedChanged && !songChanged) {
++            pop.snapTo(if (isLiked) 0.7f else 0.85f)
++            pop.animateTo(1f, spring(dampingRatio = 0.35f, stiffness = Spring.StiffnessMedium))
++        }
++    }
++
++    Crossfade(targetState = isLiked, animationSpec = tween(140), label = "heartShape") { liked ->
++        Icon(
++            imageVector = if (liked) AppIcons.HeartFilled else AppIcons.Heart,
++            contentDescription = "Suka",
++            tint = tint,
++            modifier = modifier.graphicsLayer {
++                scaleX = pop.value
++                scaleY = pop.value
++            }
++        )
++    }
++}
+diff --git a/app/src/main/java/com/fahrii/musicapp/ui/HomeScreen.kt b/app/src/main/java/com/fahrii/musicapp/ui/HomeScreen.kt
+index e3413f4..6b61acc 100644
+--- a/app/src/main/java/com/fahrii/musicapp/ui/HomeScreen.kt
++++ b/app/src/main/java/com/fahrii/musicapp/ui/HomeScreen.kt
+@@ -433,8 +433,7 @@ private fun SectionTitle(title: String, onSeeAll: (() -> Unit)? = null) {
+             Box(
+                 modifier = Modifier
+                     .size(40.dp)
+-                    .clip(CircleShape)
+-                    .clickable(onClick = onSeeAll),
++                    .pressClickable(shape = CircleShape, pressedScale = PRESS_SCALE_BUTTON, onClick = onSeeAll),
+                 contentAlignment = Alignment.Center
+             ) {
+                 Icon(
+@@ -478,7 +477,7 @@ private fun QuickPickCard(
+     Box(
+         modifier = modifier
+             .height(QuickPickFrontHeight + QuickPickBackExtra)
+-            .clip(cardShape)
++            .pressClickable(enabled = !loading, shape = cardShape, onClick = onOpen)
+             .drawBehind {
+                 val r = CornerRadius(QuickPickRadius.toPx())
+                 val frontH = QuickPickFrontHeight.toPx()
+@@ -499,7 +498,6 @@ private fun QuickPickCard(
+                 )
+                 drawRoundRect(Color.Black, size = Size(size.width, frontH), cornerRadius = r)
+             }
+-            .clickable(enabled = !loading, onClick = onOpen)
+     ) {
+         Box(
+             modifier = Modifier
+@@ -557,9 +555,8 @@ private fun QuickPickCard(
+                 Box(
+                     modifier = Modifier
+                         .size(40.dp)
+-                        .clip(CircleShape)
+-                        .background(Color.White)
+-                        .clickable(onClick = onPlay),
++                        .pressClickable(shape = CircleShape, pressedScale = PRESS_SCALE_BUTTON, onClick = onPlay)
++                        .background(Color.White),
+                     contentAlignment = Alignment.Center
+                 ) {
+                     Icon(
+@@ -767,7 +764,7 @@ private fun SongCard(song: Song, onClick: () -> Unit, modifier: Modifier = Modif
+     val shape = RoundedCornerShape(14.dp)
+     val palette = LocalSonoraPalette.current
+ 
+-    Column(modifier = modifier.width(132.dp).clickable(onClick = onClick)) {
++    Column(modifier = modifier.width(132.dp).pressClickable(onClick = onClick)) {
+         AsyncImage(
+             model = song.thumbnailUrl,
+             contentDescription = null,
+@@ -812,10 +809,9 @@ private fun QuickPickChip(
+     Row(
+         modifier = modifier
+             .height(56.dp)
+-            .clip(shape)
++            .pressClickable(enabled = !loading, shape = shape, onClick = onClick)
+             .background(palette.surface)
+-            .border(1.dp, palette.border, shape)
+-            .clickable(enabled = !loading, onClick = onClick),
++            .border(1.dp, palette.border, shape),
+         verticalAlignment = Alignment.CenterVertically
+     ) {
+         Crossfade(targetState = loading, animationSpec = tween(320), label = "chipSwap") { isLoading ->
+@@ -886,7 +882,7 @@ private fun TrendingList(
+                         modifier = Modifier
+                             .fillMaxWidth()
+                             .height(56.dp)
+-                            .clickable {
++                            .pressClickable(pressedScale = PRESS_SCALE_ROW) {
+                                 if (isCurrent) onTogglePlay() else onPlay(playable, index, "Lagu Trending")
+                             }
+                             .padding(start = 20.dp, end = 8.dp),
+@@ -919,11 +915,12 @@ private fun TrendingList(
+                                 maxLines = 1
+                             )
+                         }
+-                        Icon(
+-                            imageVector = if (isCurrent && isPlaying) AppIcons.Pause else AppIcons.Play,
+-                            contentDescription = if (isCurrent && isPlaying) "Jeda" else "Putar",
++                        PlayPauseIcon(
++                            isPlaying = isCurrent && isPlaying,
+                             tint = Sonora.Ink,
+-                            modifier = Modifier.padding(12.dp).size(20.dp)
++                            modifier = Modifier.padding(12.dp).size(20.dp),
++                            playDescription = "Putar",
++                            pauseDescription = "Jeda"
+                         )
+                     }
+                 }
+@@ -969,10 +966,9 @@ private fun GenrePill(genre: Genre, onClick: () -> Unit, modifier: Modifier = Mo
+     Row(
+         modifier = modifier
+             .size(width = 124.dp, height = 44.dp)
+-            .clip(shape)
++            .pressClickable(shape = shape, onClick = onClick)
+             .background(palette.surface)
+             .border(1.dp, palette.border, shape)
+-            .clickable(onClick = onClick)
+             .padding(horizontal = 12.dp),
+         verticalAlignment = Alignment.CenterVertically
+     ) {
+@@ -1014,7 +1010,7 @@ private fun ArtistRow(rank: Int, artist: ArtistStat, subscribers: Long?, onClick
+     Row(
+         modifier = Modifier
+             .fillMaxWidth()
+-            .clickable(onClick = onClick)
++            .pressClickable(pressedScale = PRESS_SCALE_ROW, onClick = onClick)
+             .padding(horizontal = 20.dp, vertical = 6.dp),
+         verticalAlignment = Alignment.CenterVertically
+     ) {
+diff --git a/app/src/main/java/com/fahrii/musicapp/ui/LibraryScreen.kt b/app/src/main/java/com/fahrii/musicapp/ui/LibraryScreen.kt
+index 6a2052c..62a1dba 100644
+--- a/app/src/main/java/com/fahrii/musicapp/ui/LibraryScreen.kt
++++ b/app/src/main/java/com/fahrii/musicapp/ui/LibraryScreen.kt
+@@ -419,10 +419,9 @@ private fun CollectionCard(
+     Row(
+         modifier = modifier
+             .height(44.dp)
+-            .clip(shape)
++            .pressClickable(shape = shape, onClick = onClick)
+             .background(Sonora.Surface)
+             .border(1.dp, borderBrush, shape)
+-            .clickable(onClick = onClick)
+             .padding(horizontal = 12.dp),
+         verticalAlignment = Alignment.CenterVertically
+     ) {
+@@ -452,7 +451,7 @@ private fun HistoryRow(
+     Row(
+         modifier = Modifier
+             .fillMaxWidth()
+-            .clickable(onClick = onClick)
++            .pressClickable(pressedScale = PRESS_SCALE_ROW, onClick = onClick)
+             .padding(vertical = 8.dp),
+         verticalAlignment = Alignment.CenterVertically
+     ) {
+@@ -503,7 +502,7 @@ private fun PlaylistTile(
+     modifier: Modifier = Modifier,
+     cover: @Composable () -> Unit
+ ) {
+-    Column(modifier = modifier.clickable(onClick = onClick)) {
++    Column(modifier = modifier.pressClickable(onClick = onClick)) {
+         Box(
+             modifier = Modifier
+                 .fillMaxWidth()
+diff --git a/app/src/main/java/com/fahrii/musicapp/ui/MiniPlayer.kt b/app/src/main/java/com/fahrii/musicapp/ui/MiniPlayer.kt
+index 7fc11e3..108e8d2 100644
+--- a/app/src/main/java/com/fahrii/musicapp/ui/MiniPlayer.kt
++++ b/app/src/main/java/com/fahrii/musicapp/ui/MiniPlayer.kt
+@@ -165,11 +165,7 @@ fun MiniPlayer(
+                 )
+             } else {
+                 IconButton(onClick = onToggle) {
+-                    Icon(
+-                        imageVector = if (state.isPlaying) AppIcons.Pause else AppIcons.Play,
+-                        contentDescription = if (state.isPlaying) "Pause" else "Play",
+-                        tint = Sonora.Ink
+-                    )
++                    PlayPauseIcon(isPlaying = state.isPlaying, tint = Sonora.Ink)
+                 }
+             }
+         }
+diff --git a/app/src/main/java/com/fahrii/musicapp/ui/NowPlayingScreen.kt b/app/src/main/java/com/fahrii/musicapp/ui/NowPlayingScreen.kt
+index 16e594f..a92f57c 100644
+--- a/app/src/main/java/com/fahrii/musicapp/ui/NowPlayingScreen.kt
++++ b/app/src/main/java/com/fahrii/musicapp/ui/NowPlayingScreen.kt
+@@ -563,11 +563,12 @@ fun NowPlayingScreen(
+                         onClick = { libraryViewModel.toggleLike(song) },
+                         modifier = Modifier.align(Alignment.CenterEnd)
+                     ) {
+-                        Icon(
+-                            imageVector = if (isLiked) AppIcons.HeartFilled else AppIcons.Heart,
+-                            contentDescription = "Suka",
+-                            tint = if (isLiked) HeartColor else Color.White,
+-                            modifier = Modifier.size(22.dp)
++                        LikeHeartIcon(
++                            isLiked = isLiked,
++                            likedTint = HeartColor,
++                            unlikedTint = Color.White,
++                            modifier = Modifier.size(22.dp),
++                            songKey = song.url
+                         )
+                     }
+                 }
+@@ -975,9 +976,8 @@ fun NowPlayingScreen(
+                                 color = Color.Black
+                             )
+                         } else {
+-                            Icon(
+-                                imageVector = if (state.isPlaying) AppIcons.Pause else AppIcons.Play,
+-                                contentDescription = if (state.isPlaying) "Pause" else "Play",
++                            PlayPauseIcon(
++                                isPlaying = state.isPlaying,
+                                 tint = Color.Black,
+                                 modifier = Modifier.size(30.dp)
+                             )
+@@ -1078,9 +1078,8 @@ fun NowPlayingScreen(
+                                 color = Color.Black
+                             )
+                         } else {
+-                            Icon(
+-                                imageVector = if (state.isPlaying) AppIcons.Pause else AppIcons.Play,
+-                                contentDescription = if (state.isPlaying) "Pause" else "Play",
++                            PlayPauseIcon(
++                                isPlaying = state.isPlaying,
+                                 tint = Color.Black,
+                                 modifier = Modifier.size(28.dp)
+                             )
+diff --git a/app/src/main/java/com/fahrii/musicapp/ui/SearchScreen.kt b/app/src/main/java/com/fahrii/musicapp/ui/SearchScreen.kt
+index 459ebc7..6863ae4 100644
+--- a/app/src/main/java/com/fahrii/musicapp/ui/SearchScreen.kt
++++ b/app/src/main/java/com/fahrii/musicapp/ui/SearchScreen.kt
+@@ -369,7 +369,7 @@ private fun ArtistRow(artist: ArtistResult, onClick: () -> Unit) {
+     Row(
+         modifier = Modifier
+             .fillMaxWidth()
+-            .clickable(onClick = onClick)
++            .pressClickable(pressedScale = PRESS_SCALE_ROW, onClick = onClick)
+             .padding(vertical = 8.dp),
+         verticalAlignment = Alignment.CenterVertically
+     ) {
+@@ -405,7 +405,7 @@ private fun AlbumRow(album: ArtistAlbum, onClick: () -> Unit) {
+     Row(
+         modifier = Modifier
+             .fillMaxWidth()
+-            .clickable(onClick = onClick)
++            .pressClickable(pressedScale = PRESS_SCALE_ROW, onClick = onClick)
+             .padding(vertical = 8.dp),
+         verticalAlignment = Alignment.CenterVertically
+     ) {
+@@ -520,7 +520,7 @@ private fun HistoryList(
+                 modifier = Modifier
+                     .animateItem()
+                     .fillMaxWidth()
+-                    .clickable { onPick(query) }
++                    .pressClickable(pressedScale = PRESS_SCALE_ROW) { onPick(query) }
+                     .padding(vertical = 4.dp),
+                 verticalAlignment = Alignment.CenterVertically
+             ) {
+@@ -653,7 +653,7 @@ private fun SongRow(song: Song, isCurrent: Boolean, isPlaying: Boolean, onClick:
+     Row(
+         modifier = Modifier
+             .fillMaxWidth()
+-            .clickable(onClick = onClick)
++            .pressClickable(pressedScale = PRESS_SCALE_ROW, onClick = onClick)
+             .padding(vertical = 8.dp),
+         verticalAlignment = Alignment.CenterVertically
+     ) {
+diff --git a/app/src/main/java/com/fahrii/musicapp/ui/SquareCardPlayer.kt b/app/src/main/java/com/fahrii/musicapp/ui/SquareCardPlayer.kt
+index 637f6aa..2ab8cb3 100644
+--- a/app/src/main/java/com/fahrii/musicapp/ui/SquareCardPlayer.kt
++++ b/app/src/main/java/com/fahrii/musicapp/ui/SquareCardPlayer.kt
+@@ -285,10 +285,10 @@ internal fun SquareCardBody(
+                 verticalAlignment = Alignment.CenterVertically
+             ) {
+                 CardIconButton(onClick = onToggleLike) {
+-                    Icon(
+-                        imageVector = if (isLiked) AppIcons.HeartFilled else AppIcons.Heart,
+-                        contentDescription = "Suka",
+-                        tint = if (isLiked) CardAccent else CardInk.copy(alpha = 0.7f),
++                    LikeHeartIcon(
++                        isLiked = isLiked,
++                        likedTint = CardAccent,
++                        unlikedTint = CardInk.copy(alpha = 0.7f),
+                         modifier = Modifier.size(24.dp)
+                     )
+                 }
+@@ -369,9 +369,8 @@ internal fun SquareCardBody(
+                             color = CardOnAccentFill
+                         )
+                     } else {
+-                        Icon(
+-                            imageVector = if (state.isPlaying) AppIcons.Pause else AppIcons.Play,
+-                            contentDescription = if (state.isPlaying) "Pause" else "Play",
++                        PlayPauseIcon(
++                            isPlaying = state.isPlaying,
+                             tint = CardOnAccentFill,
+                             modifier = Modifier.size(28.dp)
+                         )
+diff --git a/app/src/main/java/com/fahrii/musicapp/ui/StackedDiscPlayer.kt b/app/src/main/java/com/fahrii/musicapp/ui/StackedDiscPlayer.kt
+index 904fe46..25564b8 100644
+--- a/app/src/main/java/com/fahrii/musicapp/ui/StackedDiscPlayer.kt
++++ b/app/src/main/java/com/fahrii/musicapp/ui/StackedDiscPlayer.kt
+@@ -952,10 +952,10 @@ internal fun StackedDiscBody(
+                             )
+                         }
+                         DiscIconButton(onClick = onToggleLike) {
+-                            Icon(
+-                                imageVector = if (isLiked) AppIcons.HeartFilled else AppIcons.Heart,
+-                                contentDescription = "Suka",
+-                                tint = if (isLiked) HeartColor else DiscInk,
++                            LikeHeartIcon(
++                                isLiked = isLiked,
++                                likedTint = HeartColor,
++                                unlikedTint = DiscInk,
+                                 modifier = Modifier.size(24.dp)
+                             )
+                         }
+@@ -999,9 +999,8 @@ internal fun StackedDiscBody(
+                             color = DiscOnInk
+                         )
+                     } else {
+-                        Icon(
+-                            imageVector = if (state.isPlaying) AppIcons.Pause else AppIcons.Play,
+-                            contentDescription = if (state.isPlaying) "Pause" else "Play",
++                        PlayPauseIcon(
++                            isPlaying = state.isPlaying,
+                             tint = DiscOnInk,
+                             modifier = Modifier.size(28.dp)
+                         )

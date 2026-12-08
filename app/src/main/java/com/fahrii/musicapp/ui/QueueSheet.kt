@@ -241,9 +241,7 @@ private fun QueueRow(
         verticalAlignment = Alignment.CenterVertically
     ) {
         // Sama seperti daftar lagu lain: lagu yang sedang bermain cover-nya diganti bar ritme
-        if (isCurrent && isPlaying) {
-            PlayingThumb(isPlaying = isPlaying, size = 48.dp)
-        } else {
+        PlayingThumbSwap(active = isCurrent && isPlaying, isPlaying = isPlaying, size = 48.dp) {
             AsyncImage(
                 model = song.thumbnailUrl,
                 contentDescription = null,

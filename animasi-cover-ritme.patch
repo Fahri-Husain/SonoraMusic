@@ -1,0 +1,223 @@
+diff --git a/app/src/main/java/com/fahrii/musicapp/ui/AlbumScreen.kt b/app/src/main/java/com/fahrii/musicapp/ui/AlbumScreen.kt
+index f561024..25007ad 100644
+--- a/app/src/main/java/com/fahrii/musicapp/ui/AlbumScreen.kt
++++ b/app/src/main/java/com/fahrii/musicapp/ui/AlbumScreen.kt
+@@ -208,9 +208,7 @@ private fun AlbumTrackRow(
+             }
+         }
+         // Ritme lagu yang sedang aktif, di sebelah kiri durasi: bergerak saat diputar, diam saat dijeda
+-        if (isCurrent) {
+-            PlayingBars(isPlaying = isPlaying, modifier = Modifier.padding(start = 12.dp))
+-        }
++        PlayingBarsSlot(visible = isCurrent, isPlaying = isPlaying)
+         if (song.durationSeconds > 0) {
+             Text(
+                 text = "%d:%02d".format(song.durationSeconds / 60, song.durationSeconds % 60),
+diff --git a/app/src/main/java/com/fahrii/musicapp/ui/ArtistScreen.kt b/app/src/main/java/com/fahrii/musicapp/ui/ArtistScreen.kt
+index bbc15d5..5683d70 100644
+--- a/app/src/main/java/com/fahrii/musicapp/ui/ArtistScreen.kt
++++ b/app/src/main/java/com/fahrii/musicapp/ui/ArtistScreen.kt
+@@ -444,9 +444,7 @@ private fun PopularSongRow(
+             color = palette.textSecondary,
+             modifier = Modifier.width(30.dp)
+         )
+-        if (isCurrent && isPlaying) {
+-            PlayingThumb(isPlaying = isPlaying, size = 48.dp)
+-        } else {
++        PlayingThumbSwap(active = isCurrent && isPlaying, isPlaying = isPlaying, size = 48.dp) {
+             AsyncImage(
+                 model = song.thumbnailUrl,
+                 contentDescription = null,
+diff --git a/app/src/main/java/com/fahrii/musicapp/ui/CollectionListScreen.kt b/app/src/main/java/com/fahrii/musicapp/ui/CollectionListScreen.kt
+index 425f224..7014779 100644
+--- a/app/src/main/java/com/fahrii/musicapp/ui/CollectionListScreen.kt
++++ b/app/src/main/java/com/fahrii/musicapp/ui/CollectionListScreen.kt
+@@ -225,9 +225,7 @@ private fun CollectionSongRow(
+             .padding(vertical = 6.dp),
+         verticalAlignment = Alignment.CenterVertically
+     ) {
+-        if (isCurrent && isPlaying) {
+-            PlayingThumb(isPlaying = isPlaying, size = 44.dp)
+-        } else {
++        PlayingThumbSwap(active = isCurrent && isPlaying, isPlaying = isPlaying, size = 44.dp) {
+             AsyncImage(
+                 model = song.thumbnailUrl,
+                 contentDescription = null,
+diff --git a/app/src/main/java/com/fahrii/musicapp/ui/LibraryScreen.kt b/app/src/main/java/com/fahrii/musicapp/ui/LibraryScreen.kt
+index 6a2052c..eb7b02f 100644
+--- a/app/src/main/java/com/fahrii/musicapp/ui/LibraryScreen.kt
++++ b/app/src/main/java/com/fahrii/musicapp/ui/LibraryScreen.kt
+@@ -456,9 +456,7 @@ private fun HistoryRow(
+             .padding(vertical = 8.dp),
+         verticalAlignment = Alignment.CenterVertically
+     ) {
+-        if (isCurrent && isPlaying) {
+-            PlayingThumb(isPlaying = true, size = 48.dp)
+-        } else {
++        PlayingThumbSwap(active = isCurrent && isPlaying, isPlaying = true, size = 48.dp) {
+             AsyncImage(
+                 model = song.thumbnailUrl,
+                 contentDescription = null,
+diff --git a/app/src/main/java/com/fahrii/musicapp/ui/PickDetailScreen.kt b/app/src/main/java/com/fahrii/musicapp/ui/PickDetailScreen.kt
+index e7b76a4..6a134e2 100644
+--- a/app/src/main/java/com/fahrii/musicapp/ui/PickDetailScreen.kt
++++ b/app/src/main/java/com/fahrii/musicapp/ui/PickDetailScreen.kt
+@@ -268,9 +268,7 @@ internal fun TrackRow(
+         Box(modifier = Modifier.width(28.dp), contentAlignment = Alignment.CenterStart) {
+             Text("$number", fontSize = 14.sp, color = Sonora.TextSecondary)
+         }
+-        if (isCurrent && isPlaying) {
+-            PlayingThumb(isPlaying = isPlaying, size = 52.dp)
+-        } else {
++        PlayingThumbSwap(active = isCurrent && isPlaying, isPlaying = isPlaying, size = 52.dp) {
+             AsyncImage(
+                 model = song.thumbnailUrl,
+                 contentDescription = null,
+diff --git a/app/src/main/java/com/fahrii/musicapp/ui/PlayingTransitions.kt b/app/src/main/java/com/fahrii/musicapp/ui/PlayingTransitions.kt
+new file mode 100644
+index 0000000..c11f004
+--- /dev/null
++++ b/app/src/main/java/com/fahrii/musicapp/ui/PlayingTransitions.kt
+@@ -0,0 +1,56 @@
++package com.fahrii.musicapp.ui
++
++import androidx.compose.animation.AnimatedVisibility
++import androidx.compose.animation.Crossfade
++import androidx.compose.animation.core.tween
++import androidx.compose.animation.expandHorizontally
++import androidx.compose.animation.fadeIn
++import androidx.compose.animation.fadeOut
++import androidx.compose.animation.shrinkHorizontally
++import androidx.compose.foundation.layout.RowScope
++import androidx.compose.foundation.layout.padding
++import androidx.compose.runtime.Composable
++import androidx.compose.ui.Modifier
++import androidx.compose.ui.unit.Dp
++import androidx.compose.ui.unit.dp
++
++/** Lama pergantian cover <-> bar ritme di daftar lagu (ms). */
++private const val PLAYING_SWAP_MS = 250
++
++/**
++ * Cover lagu di daftar yang berganti jadi bar ritme saat lagunya sedang diputar, dan sebaliknya.
++ * Berganti dengan fade (bukan langsung tukar), baik saat lagu diketuk maupun saat pindah ke lagu lain.
++ *
++ * [active] true = tampilkan bar ritme; [isPlaying] dikirim ke bar (bergerak/diam); [cover] adalah
++ * thumbnail biasa. Ukuran keduanya sama ([size]), jadi tata letak baris tidak bergeser.
++ */
++@Composable
++internal fun PlayingThumbSwap(
++    active: Boolean,
++    isPlaying: Boolean,
++    size: Dp,
++    cover: @Composable () -> Unit
++) {
++    Crossfade(
++        targetState = active,
++        animationSpec = tween(PLAYING_SWAP_MS),
++        label = "playingThumbSwap"
++    ) { showBars ->
++        if (showBars) PlayingThumb(isPlaying = isPlaying, size = size) else cover()
++    }
++}
++
++/**
++ * Bar ritme kecil di sebelah kiri durasi (halaman Album/Replay). Muncul dengan fade sambil melebar,
++ * jadi durasi di sebelah kanannya bergeser mulus, bukan melompat.
++ */
++@Composable
++internal fun RowScope.PlayingBarsSlot(visible: Boolean, isPlaying: Boolean) {
++    AnimatedVisibility(
++        visible = visible,
++        enter = fadeIn(tween(220)) + expandHorizontally(tween(250)),
++        exit = fadeOut(tween(160)) + shrinkHorizontally(tween(250))
++    ) {
++        PlayingBars(isPlaying = isPlaying, modifier = Modifier.padding(start = 12.dp))
++    }
++}
+diff --git a/app/src/main/java/com/fahrii/musicapp/ui/PlaylistScreen.kt b/app/src/main/java/com/fahrii/musicapp/ui/PlaylistScreen.kt
+index 857998f..3019b0e 100644
+--- a/app/src/main/java/com/fahrii/musicapp/ui/PlaylistScreen.kt
++++ b/app/src/main/java/com/fahrii/musicapp/ui/PlaylistScreen.kt
+@@ -647,9 +647,7 @@ private fun PlaylistTrackRow(
+                 .padding(start = 20.dp, end = 8.dp, top = 8.dp, bottom = 8.dp),
+             verticalAlignment = Alignment.CenterVertically
+         ) {
+-            if (isCurrent && isPlaying) {
+-                PlayingThumb(isPlaying = isPlaying, size = 52.dp)
+-            } else {
++            PlayingThumbSwap(active = isCurrent && isPlaying, isPlaying = isPlaying, size = 52.dp) {
+                 AsyncImage(
+                     model = song.thumbnailUrl,
+                     contentDescription = null,
+diff --git a/app/src/main/java/com/fahrii/musicapp/ui/QueueSheet.kt b/app/src/main/java/com/fahrii/musicapp/ui/QueueSheet.kt
+index f102c8e..05ee4e4 100644
+--- a/app/src/main/java/com/fahrii/musicapp/ui/QueueSheet.kt
++++ b/app/src/main/java/com/fahrii/musicapp/ui/QueueSheet.kt
+@@ -241,9 +241,7 @@ private fun QueueRow(
+         verticalAlignment = Alignment.CenterVertically
+     ) {
+         // Sama seperti daftar lagu lain: lagu yang sedang bermain cover-nya diganti bar ritme
+-        if (isCurrent && isPlaying) {
+-            PlayingThumb(isPlaying = isPlaying, size = 48.dp)
+-        } else {
++        PlayingThumbSwap(active = isCurrent && isPlaying, isPlaying = isPlaying, size = 48.dp) {
+             AsyncImage(
+                 model = song.thumbnailUrl,
+                 contentDescription = null,
+diff --git a/app/src/main/java/com/fahrii/musicapp/ui/ReplayScreen.kt b/app/src/main/java/com/fahrii/musicapp/ui/ReplayScreen.kt
+index 186e8b9..9e97bce 100644
+--- a/app/src/main/java/com/fahrii/musicapp/ui/ReplayScreen.kt
++++ b/app/src/main/java/com/fahrii/musicapp/ui/ReplayScreen.kt
+@@ -1040,9 +1040,7 @@ private fun TopSongRow(
+     val songMenu = LocalSongMenu.current
+     // Lagu yang sedang diputar: thumbnail diganti ritme (sama seperti daftar lagu lain)
+     val thumb: @Composable () -> Unit = {
+-        if (isCurrent && isPlaying) {
+-            PlayingThumb(isPlaying = isPlaying, size = 48.dp)
+-        } else {
++        PlayingThumbSwap(active = isCurrent && isPlaying, isPlaying = isPlaying, size = 48.dp) {
+             AsyncImage(
+                 model = item.song.thumbnailUrl,
+                 contentDescription = null,
+@@ -1304,9 +1302,7 @@ private fun AlbumTrackRow(
+             }
+         }
+         // Ritme lagu aktif, di sebelah kiri durasi: bergerak saat diputar, diam saat dijeda
+-        if (isCurrent) {
+-            PlayingBars(isPlaying = isPlaying, modifier = Modifier.padding(start = 12.dp))
+-        }
++        PlayingBarsSlot(visible = isCurrent, isPlaying = isPlaying)
+         if (song.durationSeconds > 0) {
+             Text(
+                 text = "%d:%02d".format(song.durationSeconds / 60, song.durationSeconds % 60),
+diff --git a/app/src/main/java/com/fahrii/musicapp/ui/SearchScreen.kt b/app/src/main/java/com/fahrii/musicapp/ui/SearchScreen.kt
+index 459ebc7..394dea0 100644
+--- a/app/src/main/java/com/fahrii/musicapp/ui/SearchScreen.kt
++++ b/app/src/main/java/com/fahrii/musicapp/ui/SearchScreen.kt
+@@ -657,9 +657,7 @@ private fun SongRow(song: Song, isCurrent: Boolean, isPlaying: Boolean, onClick:
+             .padding(vertical = 8.dp),
+         verticalAlignment = Alignment.CenterVertically
+     ) {
+-        if (isCurrent && isPlaying) {
+-            PlayingThumb(isPlaying = isPlaying, size = 56.dp)
+-        } else {
++        PlayingThumbSwap(active = isCurrent && isPlaying, isPlaying = isPlaying, size = 56.dp) {
+             AsyncImage(
+                 model = song.thumbnailUrl,
+                 contentDescription = null,
+diff --git a/app/src/main/java/com/fahrii/musicapp/ui/SongListScreen.kt b/app/src/main/java/com/fahrii/musicapp/ui/SongListScreen.kt
+index 4f0a0ed..869956d 100644
+--- a/app/src/main/java/com/fahrii/musicapp/ui/SongListScreen.kt
++++ b/app/src/main/java/com/fahrii/musicapp/ui/SongListScreen.kt
+@@ -119,9 +119,7 @@ fun SongListScreen(
+                             .padding(vertical = 8.dp),
+                         verticalAlignment = Alignment.CenterVertically
+                     ) {
+-                        if (isCurrent && isPlaying) {
+-                            PlayingThumb(isPlaying = isPlaying, size = 48.dp)
+-                        } else {
++                        PlayingThumbSwap(active = isCurrent && isPlaying, isPlaying = isPlaying, size = 48.dp) {
+                             AsyncImage(
+                                 model = song.thumbnailUrl,
+                                 contentDescription = null,

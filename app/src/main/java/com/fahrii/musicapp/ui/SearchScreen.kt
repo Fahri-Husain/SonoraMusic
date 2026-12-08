@@ -369,7 +369,7 @@ private fun ArtistRow(artist: ArtistResult, onClick: () -> Unit) {
     Row(
         modifier = Modifier
             .fillMaxWidth()
-            .clickable(onClick = onClick)
+            .pressClickable(pressedScale = PRESS_SCALE_ROW, onClick = onClick)
             .padding(vertical = 8.dp),
         verticalAlignment = Alignment.CenterVertically
     ) {
@@ -405,7 +405,7 @@ private fun AlbumRow(album: ArtistAlbum, onClick: () -> Unit) {
     Row(
         modifier = Modifier
             .fillMaxWidth()
-            .clickable(onClick = onClick)
+            .pressClickable(pressedScale = PRESS_SCALE_ROW, onClick = onClick)
             .padding(vertical = 8.dp),
         verticalAlignment = Alignment.CenterVertically
     ) {
@@ -520,7 +520,7 @@ private fun HistoryList(
                 modifier = Modifier
                     .animateItem()
                     .fillMaxWidth()
-                    .clickable { onPick(query) }
+                    .pressClickable(pressedScale = PRESS_SCALE_ROW) { onPick(query) }
                     .padding(vertical = 4.dp),
                 verticalAlignment = Alignment.CenterVertically
             ) {
@@ -653,13 +653,11 @@ private fun SongRow(song: Song, isCurrent: Boolean, isPlaying: Boolean, onClick:
     Row(
         modifier = Modifier
             .fillMaxWidth()
-            .clickable(onClick = onClick)
+            .pressClickable(pressedScale = PRESS_SCALE_ROW, onClick = onClick)
             .padding(vertical = 8.dp),
         verticalAlignment = Alignment.CenterVertically
     ) {
-        if (isCurrent && isPlaying) {
-            PlayingThumb(isPlaying = isPlaying, size = 56.dp)
-        } else {
+        PlayingThumbSwap(active = isCurrent && isPlaying, isPlaying = isPlaying, size = 56.dp) {
             AsyncImage(
                 model = song.thumbnailUrl,
                 contentDescription = null,

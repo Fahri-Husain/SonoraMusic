@@ -165,11 +165,7 @@ fun MiniPlayer(
                 )
             } else {
                 IconButton(onClick = onToggle) {
-                    Icon(
-                        imageVector = if (state.isPlaying) AppIcons.Pause else AppIcons.Play,
-                        contentDescription = if (state.isPlaying) "Pause" else "Play",
-                        tint = Sonora.Ink
-                    )
+                    PlayPauseIcon(isPlaying = state.isPlaying, tint = Sonora.Ink)
                 }
             }
         }

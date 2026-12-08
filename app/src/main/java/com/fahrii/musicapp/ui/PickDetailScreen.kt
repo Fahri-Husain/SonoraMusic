@@ -268,9 +268,7 @@ internal fun TrackRow(
         Box(modifier = Modifier.width(28.dp), contentAlignment = Alignment.CenterStart) {
             Text("$number", fontSize = 14.sp, color = Sonora.TextSecondary)
         }
-        if (isCurrent && isPlaying) {
-            PlayingThumb(isPlaying = isPlaying, size = 52.dp)
-        } else {
+        PlayingThumbSwap(active = isCurrent && isPlaying, isPlaying = isPlaying, size = 52.dp) {
             AsyncImage(
                 model = song.thumbnailUrl,
                 contentDescription = null,

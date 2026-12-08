@@ -647,9 +647,7 @@ private fun PlaylistTrackRow(
                 .padding(start = 20.dp, end = 8.dp, top = 8.dp, bottom = 8.dp),
             verticalAlignment = Alignment.CenterVertically
         ) {
-            if (isCurrent && isPlaying) {
-                PlayingThumb(isPlaying = isPlaying, size = 52.dp)
-            } else {
+            PlayingThumbSwap(active = isCurrent && isPlaying, isPlaying = isPlaying, size = 52.dp) {
                 AsyncImage(
                     model = song.thumbnailUrl,
                     contentDescription = null,

@@ -444,9 +444,7 @@ private fun PopularSongRow(
             color = palette.textSecondary,
             modifier = Modifier.width(30.dp)
         )
-        if (isCurrent && isPlaying) {
-            PlayingThumb(isPlaying = isPlaying, size = 48.dp)
-        } else {
+        PlayingThumbSwap(active = isCurrent && isPlaying, isPlaying = isPlaying, size = 48.dp) {
             AsyncImage(
                 model = song.thumbnailUrl,
                 contentDescription = null,

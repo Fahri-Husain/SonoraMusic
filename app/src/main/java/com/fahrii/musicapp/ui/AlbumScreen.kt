@@ -208,9 +208,7 @@ private fun AlbumTrackRow(
             }
         }
         // Ritme lagu yang sedang aktif, di sebelah kiri durasi: bergerak saat diputar, diam saat dijeda
-        if (isCurrent) {
-            PlayingBars(isPlaying = isPlaying, modifier = Modifier.padding(start = 12.dp))
-        }
+        PlayingBarsSlot(visible = isCurrent, isPlaying = isPlaying)
         if (song.durationSeconds > 0) {
             Text(
                 text = "%d:%02d".format(song.durationSeconds / 60, song.durationSeconds % 60),

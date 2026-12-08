@@ -563,11 +563,12 @@ fun NowPlayingScreen(
                         onClick = { libraryViewModel.toggleLike(song) },
                         modifier = Modifier.align(Alignment.CenterEnd)
                     ) {
-                        Icon(
-                            imageVector = if (isLiked) AppIcons.HeartFilled else AppIcons.Heart,
-                            contentDescription = "Suka",
-                            tint = if (isLiked) HeartColor else Color.White,
-                            modifier = Modifier.size(22.dp)
+                        LikeHeartIcon(
+                            isLiked = isLiked,
+                            likedTint = HeartColor,
+                            unlikedTint = Color.White,
+                            modifier = Modifier.size(22.dp),
+                            songKey = song.url
                         )
                     }
                 }
@@ -975,9 +976,8 @@ fun NowPlayingScreen(
                                 color = Color.Black
                             )
                         } else {
-                            Icon(
-                                imageVector = if (state.isPlaying) AppIcons.Pause else AppIcons.Play,
-                                contentDescription = if (state.isPlaying) "Pause" else "Play",
+                            PlayPauseIcon(
+                                isPlaying = state.isPlaying,
                                 tint = Color.Black,
                                 modifier = Modifier.size(30.dp)
                             )
@@ -1078,9 +1078,8 @@ fun NowPlayingScreen(
                                 color = Color.Black
                             )
                         } else {
-                            Icon(
-                                imageVector = if (state.isPlaying) AppIcons.Pause else AppIcons.Play,
-                                contentDescription = if (state.isPlaying) "Pause" else "Play",
+                            PlayPauseIcon(
+                                isPlaying = state.isPlaying,
                                 tint = Color.Black,
                                 modifier = Modifier.size(28.dp)
                             )

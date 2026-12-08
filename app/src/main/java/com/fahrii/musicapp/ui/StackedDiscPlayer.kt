@@ -952,10 +952,10 @@ internal fun StackedDiscBody(
                             )
                         }
                         DiscIconButton(onClick = onToggleLike) {
-                            Icon(
-                                imageVector = if (isLiked) AppIcons.HeartFilled else AppIcons.Heart,
-                                contentDescription = "Suka",
-                                tint = if (isLiked) HeartColor else DiscInk,
+                            LikeHeartIcon(
+                                isLiked = isLiked,
+                                likedTint = HeartColor,
+                                unlikedTint = DiscInk,
                                 modifier = Modifier.size(24.dp)
                             )
                         }
@@ -999,9 +999,8 @@ internal fun StackedDiscBody(
                             color = DiscOnInk
                         )
                     } else {
-                        Icon(
-                            imageVector = if (state.isPlaying) AppIcons.Pause else AppIcons.Play,
-                            contentDescription = if (state.isPlaying) "Pause" else "Play",
+                        PlayPauseIcon(
+                            isPlaying = state.isPlaying,
                             tint = DiscOnInk,
                             modifier = Modifier.size(28.dp)
                         )

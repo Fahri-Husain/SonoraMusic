@@ -419,10 +419,9 @@ private fun CollectionCard(
     Row(
         modifier = modifier
             .height(44.dp)
-            .clip(shape)
+            .pressClickable(shape = shape, onClick = onClick)
             .background(Sonora.Surface)
             .border(1.dp, borderBrush, shape)
-            .clickable(onClick = onClick)
             .padding(horizontal = 12.dp),
         verticalAlignment = Alignment.CenterVertically
     ) {
@@ -452,13 +451,11 @@ private fun HistoryRow(
     Row(
         modifier = Modifier
             .fillMaxWidth()
-            .clickable(onClick = onClick)
+            .pressClickable(pressedScale = PRESS_SCALE_ROW, onClick = onClick)
             .padding(vertical = 8.dp),
         verticalAlignment = Alignment.CenterVertically
     ) {
-        if (isCurrent && isPlaying) {
-            PlayingThumb(isPlaying = true, size = 48.dp)
-        } else {
+        PlayingThumbSwap(active = isCurrent && isPlaying, isPlaying = true, size = 48.dp) {
             AsyncImage(
                 model = song.thumbnailUrl,
                 contentDescription = null,
@@ -503,7 +500,7 @@ private fun PlaylistTile(
     modifier: Modifier = Modifier,
     cover: @Composable () -> Unit
 ) {
-    Column(modifier = modifier.clickable(onClick = onClick)) {
+    Column(modifier = modifier.pressClickable(onClick = onClick)) {
         Box(
             modifier = Modifier
                 .fillMaxWidth()

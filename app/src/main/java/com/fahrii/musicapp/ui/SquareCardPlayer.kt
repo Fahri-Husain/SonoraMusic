@@ -285,10 +285,10 @@ internal fun SquareCardBody(
                 verticalAlignment = Alignment.CenterVertically
             ) {
                 CardIconButton(onClick = onToggleLike) {
-                    Icon(
-                        imageVector = if (isLiked) AppIcons.HeartFilled else AppIcons.Heart,
-                        contentDescription = "Suka",
-                        tint = if (isLiked) CardAccent else CardInk.copy(alpha = 0.7f),
+                    LikeHeartIcon(
+                        isLiked = isLiked,
+                        likedTint = CardAccent,
+                        unlikedTint = CardInk.copy(alpha = 0.7f),
                         modifier = Modifier.size(24.dp)
                     )
                 }
@@ -369,9 +369,8 @@ internal fun SquareCardBody(
                             color = CardOnAccentFill
                         )
                     } else {
-                        Icon(
-                            imageVector = if (state.isPlaying) AppIcons.Pause else AppIcons.Play,
-                            contentDescription = if (state.isPlaying) "Pause" else "Play",
+                        PlayPauseIcon(
+                            isPlaying = state.isPlaying,
                             tint = CardOnAccentFill,
                             modifier = Modifier.size(28.dp)
                         )

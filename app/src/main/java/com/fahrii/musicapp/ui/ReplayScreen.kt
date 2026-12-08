@@ -1040,9 +1040,7 @@ private fun TopSongRow(
     val songMenu = LocalSongMenu.current
     // Lagu yang sedang diputar: thumbnail diganti ritme (sama seperti daftar lagu lain)
     val thumb: @Composable () -> Unit = {
-        if (isCurrent && isPlaying) {
-            PlayingThumb(isPlaying = isPlaying, size = 48.dp)
-        } else {
+        PlayingThumbSwap(active = isCurrent && isPlaying, isPlaying = isPlaying, size = 48.dp) {
             AsyncImage(
                 model = item.song.thumbnailUrl,
                 contentDescription = null,
@@ -1304,9 +1302,7 @@ private fun AlbumTrackRow(
             }
         }
         // Ritme lagu aktif, di sebelah kiri durasi: bergerak saat diputar, diam saat dijeda
-        if (isCurrent) {
-            PlayingBars(isPlaying = isPlaying, modifier = Modifier.padding(start = 12.dp))
-        }
+        PlayingBarsSlot(visible = isCurrent, isPlaying = isPlaying)
         if (song.durationSeconds > 0) {
             Text(
                 text = "%d:%02d".format(song.durationSeconds / 60, song.durationSeconds % 60),
