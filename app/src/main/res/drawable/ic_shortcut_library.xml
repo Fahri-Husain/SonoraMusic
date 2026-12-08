@@ -1,0 +1,20 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Ikon shortcut "Your Library": lingkaran abu gelap dengan tiga buku putih -->
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="48dp"
+    android:height="48dp"
+    android:viewportWidth="48"
+    android:viewportHeight="48">
+    <path
+        android:fillColor="#3A3A3A"
+        android:pathData="M24,24m-24,0a24,24 0,1 1,48 0a24,24 0,1 1,-48 0" />
+    <path
+        android:fillColor="#FFFFFF"
+        android:pathData="M13,14L19,14L19,34L13,34Z" />
+    <path
+        android:fillColor="#FFFFFF"
+        android:pathData="M21.5,14L27.5,14L27.5,34L21.5,34Z" />
+    <path
+        android:fillColor="#FFFFFF"
+        android:pathData="M30.2,15.2L35.9,13.6L40.5,31.4L34.8,33Z" />
+</vector>

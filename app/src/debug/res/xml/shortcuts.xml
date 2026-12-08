@@ -1,0 +1,37 @@
+<?xml version="1.0" encoding="utf-8"?>
+<shortcuts xmlns:android="http://schemas.android.com/apk/res/android">
+    <!-- Urutan di sini = urutan peringkat di menu tahan-ikon -->
+    <shortcut
+        android:shortcutId="search"
+        android:enabled="true"
+        android:icon="@drawable/ic_shortcut_search"
+        android:shortcutShortLabel="@string/shortcut_search"
+        android:shortcutLongLabel="@string/shortcut_search">
+        <intent
+            android:action="com.fahrii.musicapp.action.OPEN_SEARCH"
+            android:targetPackage="com.fahrii.musicapp.debug"
+            android:targetClass="com.fahrii.musicapp.MainActivity" />
+    </shortcut>
+    <shortcut
+        android:shortcutId="home"
+        android:enabled="true"
+        android:icon="@drawable/ic_shortcut_home"
+        android:shortcutShortLabel="@string/shortcut_home"
+        android:shortcutLongLabel="@string/shortcut_home">
+        <intent
+            android:action="com.fahrii.musicapp.action.OPEN_HOME"
+            android:targetPackage="com.fahrii.musicapp.debug"
+            android:targetClass="com.fahrii.musicapp.MainActivity" />
+    </shortcut>
+    <shortcut
+        android:shortcutId="library"
+        android:enabled="true"
+        android:icon="@drawable/ic_shortcut_library"
+        android:shortcutShortLabel="@string/shortcut_library"
+        android:shortcutLongLabel="@string/shortcut_library">
+        <intent
+            android:action="com.fahrii.musicapp.action.OPEN_LIBRARY"
+            android:targetPackage="com.fahrii.musicapp.debug"
+            android:targetClass="com.fahrii.musicapp.MainActivity" />
+    </shortcut>
+</shortcuts>
