@@ -62,6 +62,8 @@ import androidx.compose.ui.draw.drawBehind
 import androidx.compose.ui.graphics.lerp
 import kotlin.math.floor
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.snapshotFlow
+import kotlinx.coroutines.flow.first
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
@@ -85,6 +87,7 @@ import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.unit.Density
 import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.ui.unit.dp
@@ -157,14 +160,6 @@ fun HomeScreen(
     val pullState = rememberPullToRefreshState()
     val forYouRowState = rememberLazyListState()
     val newReleasesRowState = rememberLazyListState()
-
-    LaunchedEffect(state.isRefreshing) {
-        if (state.isRefreshing) {
-            forYouRowState.scrollToItem(0)
-            newReleasesRowState.scrollToItem(0)
-
-        }
-    }
 
     PullToRefreshBox(
         isRefreshing = state.isRefreshing,
@@ -686,42 +681,84 @@ private fun SongCardRow(
     onOpenAlbum: (ArtistAlbum) -> Unit,
     listState: LazyListState
 ) {
-    LazyRow(
-        state = listState,
-        contentPadding = PaddingValues(horizontal = 20.dp),
-        horizontalArrangement = Arrangement.spacedBy(16.dp)
-    ) {
-        if (loading) {
-            items(4) { SongCardSkeleton(Modifier.animateItem()) }
-        } else if (songs.isNotEmpty()) {
-            itemsIndexed(songs, key = { index, song -> "$index-${song.url}" }) { index, song ->
-                SongCard(
-                    song = song,
-                    onClick = {
-                        if (song.isAlbumEntry()) {
-                            onOpenAlbum(song.toAlbumRef())
-                        } else {
-                            val playable = songs.filterNot { it.isAlbumEntry() }
-                            val start = playable.indexOfFirst { it.url == song.url }
-                            if (start >= 0) onPlay(playable, start, source)
-                        }
-                    },
-                    modifier = Modifier.animateItem()
-                )
+    // Skeleton dan daftar asli ditukar dengan fade sebagai satu kesatuan. Dulu keduanya item di
+    // LazyRow yang sama dengan animateItem(): saat refresh dari posisi tergeser, kartu lama masih
+    // "hantu" di belakang skeleton karena baru memudar keluar di posisi lamanya.
+    AnimatedContent(
+        targetState = loading,
+        transitionSpec = {
+            (fadeIn(tween(320)) togetherWith fadeOut(tween(160))).using(SizeTransform(clip = false))
+        },
+        label = "songCardRowSwap"
+    ) { isLoading ->
+        if (isLoading) {
+            // Kembalikan geseran baris ke awal, tapi baru setelah daftar lama selesai memudar
+            // supaya tidak terlihat melompat. Skeleton memakai state sendiri, bukan listState.
+            LaunchedEffect(Unit) {
+                snapshotFlow { transition.currentState == transition.targetState }.first { it }
+                listState.requestScrollToItem(0)
+            }
+            // LazyRow (tanpa geser) supaya tata letaknya sama persis dengan daftar asli: kartu
+            // yang melewati tepi layar terpotong layar, bukan ikut menyempit seperti di Row biasa.
+            LazyRow(
+                state = rememberLazyListState(),
+                userScrollEnabled = false,
+                contentPadding = PaddingValues(horizontal = 20.dp),
+                horizontalArrangement = Arrangement.spacedBy(16.dp)
+            ) {
+                items(4) { SongCardSkeleton() }
+            }
+        } else {
+            LazyRow(
+                state = listState,
+                contentPadding = PaddingValues(horizontal = 20.dp),
+                horizontalArrangement = Arrangement.spacedBy(16.dp)
+            ) {
+                if (songs.isNotEmpty()) {
+                    itemsIndexed(songs, key = { index, song -> "$index-${song.url}" }) { index, song ->
+                        SongCard(
+                            song = song,
+                            onClick = {
+                                if (song.isAlbumEntry()) {
+                                    onOpenAlbum(song.toAlbumRef())
+                                } else {
+                                    val playable = songs.filterNot { it.isAlbumEntry() }
+                                    val start = playable.indexOfFirst { it.url == song.url }
+                                    if (start >= 0) onPlay(playable, start, source)
+                                }
+                            },
+                            modifier = Modifier.animateItem()
+                        )
+                    }
+                }
             }
         }
     }
 }
 
-/** Penanda kartu lagu selagi memuat: bentuknya sama dengan [SongCard] (cover, artis, judul). */
+/**
+ * Tinggi baris teks kartu lagu. Dipakai bersama oleh [SongCard] dan [SongCardSkeleton] supaya
+ * tinggi keduanya persis sama; kalau tidak, section di bawahnya bergeser saat skeleton berganti
+ * jadi data (atau sebaliknya). Satuannya sp supaya ikut skala font sistem seperti teksnya.
+ */
+private val SongCardTitleLine = 18.sp
+private val SongCardArtistLine = 16.sp
+
+/** Penanda kartu lagu selagi memuat: tingginya sama persis dengan [SongCard] (cover, judul, artis). */
 @Composable
 private fun SongCardSkeleton(modifier: Modifier = Modifier) {
+    val density = LocalDensity.current
+    val titleLine = with(density) { SongCardTitleLine.toDp() }
+    val artistLine = with(density) { SongCardArtistLine.toDp() }
     Column(modifier = modifier.width(132.dp)) {
         Box(modifier = Modifier.size(132.dp).shimmerBackground(RoundedCornerShape(14.dp)))
-        Spacer(Modifier.height(10.dp))
-        Box(modifier = Modifier.width(96.dp).height(12.dp).shimmerBackground(RoundedCornerShape(6.dp)))
         Spacer(Modifier.height(8.dp))
-        Box(modifier = Modifier.width(70.dp).height(11.dp).shimmerBackground(RoundedCornerShape(6.dp)))
+        Box(modifier = Modifier.fillMaxWidth().height(titleLine), contentAlignment = Alignment.CenterStart) {
+            Box(modifier = Modifier.width(96.dp).height(12.dp).shimmerBackground(RoundedCornerShape(6.dp)))
+        }
+        Box(modifier = Modifier.fillMaxWidth().height(artistLine), contentAlignment = Alignment.CenterStart) {
+            Box(modifier = Modifier.width(70.dp).height(11.dp).shimmerBackground(RoundedCornerShape(6.dp)))
+        }
     }
 }
 
@@ -746,6 +783,7 @@ private fun SongCard(song: Song, onClick: () -> Unit, modifier: Modifier = Modif
             text = song.title,
             fontFamily = outfitFamily(),
             fontSize = 13.sp,
+            lineHeight = SongCardTitleLine,
             fontWeight = FontWeight.Bold,
             maxLines = 1,
             overflow = TextOverflow.Ellipsis
@@ -753,6 +791,7 @@ private fun SongCard(song: Song, onClick: () -> Unit, modifier: Modifier = Modif
         Text(
             text = if (song.isAlbumEntry()) "Album • ${artistLabel(song)}" else artistLabel(song),
             fontSize = 12.sp,
+            lineHeight = SongCardArtistLine,
             fontWeight = FontWeight.SemiBold,
             color = palette.textSecondary,
             maxLines = 1,
