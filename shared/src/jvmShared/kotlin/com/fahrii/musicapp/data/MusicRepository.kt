@@ -109,6 +109,20 @@ object MusicRepository {
             }
     }
 
+    /**
+     * Saran kata kunci untuk [query] (autocomplete YouTube), mis. "ico" -> "iconic heart",
+     * "icona pop". Hanya teks; dipakai untuk baris saran ketik di halaman Cari.
+     */
+    suspend fun searchSuggestions(query: String, limit: Int = 8): List<String> =
+        withContext(Dispatchers.IO) {
+            ensureInit()
+
+            ServiceList.YouTube.suggestionExtractor.suggestionList(query)
+                .filter { it.isNotBlank() }
+                .distinctBy { it.lowercase() }
+                .take(limit)
+        }
+
     /** Artis yang cocok dengan [query] (pencarian artis YouTube Music), beserta foto profilnya. */
     suspend fun searchArtists(query: String, limit: Int = 3): List<ArtistResult> =
         withContext(Dispatchers.IO) {

@@ -8,6 +8,7 @@ import com.adamglin.phosphoricons.Fill
 import com.adamglin.phosphoricons.Regular
 import com.adamglin.phosphoricons.bold.ArrowCircleDown
 import com.adamglin.phosphoricons.bold.ArrowCounterClockwise
+import com.adamglin.phosphoricons.bold.ArrowUpRight
 import com.adamglin.phosphoricons.bold.DotsThreeVertical
 import com.adamglin.phosphoricons.bold.TrendUp
 import com.adamglin.phosphoricons.bold.CaretDown
@@ -51,6 +52,8 @@ val HeartColor = Color(0xFFFF2D55) // pink khas iOS
 
 object AppIcons {
     val Search: ImageVector = PhosphorIcons.Bold.MagnifyingGlass
+    /** Panah ↗ di baris saran ketik: mengisi kotak pencarian tanpa mencari. */
+    val FillQuery: ImageVector = PhosphorIcons.Bold.ArrowUpRight
     val Back: ImageVector = PhosphorIcons.Bold.CaretDown
     val BackArrow: ImageVector = PhosphorIcons.Bold.CaretLeft
     val ChevronRight: ImageVector = PhosphorIcons.Bold.CaretRight

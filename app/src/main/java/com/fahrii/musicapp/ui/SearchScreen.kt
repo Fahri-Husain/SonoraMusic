@@ -135,6 +135,7 @@ fun SearchScreen(
                 showSuggestions -> SuggestionList(
                     query = state.query,
                     suggestions = state.suggestions,
+                    textSuggestions = state.textSuggestions,
                     loading = state.suggestionsLoading,
                     currentSongUrl = currentSongUrl,
                     isPlaying = isPlaying,
@@ -142,6 +143,13 @@ fun SearchScreen(
                         dismissKeyboard()
                         viewModel.search(saveToHistory = true)
                     },
+                    // Ketuk teks: langsung cari dan tampilkan daftar hasil (tidak memutar apa pun)
+                    onSearchText = { text ->
+                        dismissKeyboard()
+                        viewModel.searchFromSuggestion(text)
+                    },
+                    // Ketuk panah ↗: hanya mengisi kotak pencarian; keyboard tetap terbuka
+                    onFillText = viewModel::fillQuery,
                     onPick = { index ->
                         val song = state.suggestions[index]
                         // Judul lagu yang dipilih masuk riwayat; hasil saran juga jadi hasil pencarian
@@ -441,6 +449,9 @@ private fun SearchHint(modifier: Modifier = Modifier) {
 /** Jumlah lagu yang tampil sebagai saran saat mengetik. */
 private const val MAX_SUGGESTIONS = 6
 
+/** Jumlah saran teks (dengan panah ↗) yang tampil di bawah saran lagu. */
+private const val MAX_TEXT_SUGGESTIONS = 6
+
 /** Jumlah riwayat yang ditampilkan; sisanya tetap tersimpan, tapi layar disisakan kosong di bawahnya. */
 private const val MAX_HISTORY_SHOWN = 7
 
@@ -537,10 +548,13 @@ private fun HistoryList(
 private fun SuggestionList(
     query: String,
     suggestions: List<Song>,
+    textSuggestions: List<String>,
     loading: Boolean,
     currentSongUrl: String?,
     isPlaying: Boolean,
     onSearchAll: () -> Unit,
+    onSearchText: (String) -> Unit,
+    onFillText: (String) -> Unit,
     onPick: (Int) -> Unit
 ) {
     LazyColumn(
@@ -592,6 +606,52 @@ private fun SuggestionList(
                 isCurrent = song.url == currentSongUrl,
                 isPlaying = isPlaying,
                 onClick = { onPick(index) }
+            )
+        }
+
+        // Saran ketik (teks saja) di bawah lagu: ketuk teks = cari, ketuk panah ↗ = isi kotak
+        items(
+            textSuggestions.take(MAX_TEXT_SUGGESTIONS),
+            key = { "text-$it" }
+        ) { text ->
+            TextSuggestionRow(
+                text = text,
+                onSearch = { onSearchText(text) },
+                onFill = { onFillText(text) }
+            )
+        }
+    }
+}
+
+/** Satu saran ketik: teks di kiri (ketuk untuk mencari), panah ↗ di kanan (ketuk untuk mengisi kotak). */
+@Composable
+private fun TextSuggestionRow(text: String, onSearch: () -> Unit, onFill: () -> Unit) {
+    Row(
+        modifier = Modifier
+            .fillMaxWidth()
+            .clickable(onClick = onSearch)
+            .padding(vertical = 4.dp),
+        verticalAlignment = Alignment.CenterVertically
+    ) {
+        Text(
+            text = text,
+            fontSize = 16.sp,
+            maxLines = 1,
+            overflow = TextOverflow.Ellipsis,
+            modifier = Modifier.weight(1f).padding(start = 4.dp, end = 16.dp, top = 10.dp, bottom = 10.dp)
+        )
+        Box(
+            modifier = Modifier
+                .size(44.dp)
+                .clip(CircleShape)
+                .clickable(onClick = onFill),
+            contentAlignment = Alignment.Center
+        ) {
+            Icon(
+                imageVector = AppIcons.FillQuery,
+                contentDescription = "Isi kotak pencarian",
+                tint = Sonora.Ink,
+                modifier = Modifier.size(20.dp)
             )
         }
     }

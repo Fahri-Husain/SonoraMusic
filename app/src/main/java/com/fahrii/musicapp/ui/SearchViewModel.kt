@@ -32,7 +32,9 @@ data class SearchUiState(
     val hasSearched: Boolean = false,
     /** Lagu yang cocok dengan ketikan saat ini (dimuat otomatis, ditampilkan sebagai saran). */
     val suggestions: List<Song> = emptyList(),
-    val suggestionsLoading: Boolean = false
+    val suggestionsLoading: Boolean = false,
+    /** Saran kata kunci (teks saja) untuk ketikan saat ini; ketuk = cari, panah = isi kotak. */
+    val textSuggestions: List<String> = emptyList()
 )
 
 class SearchViewModel(app: Application) : AndroidViewModel(app) {
@@ -71,10 +73,53 @@ class SearchViewModel(app: Application) : AndroidViewModel(app) {
     /** Album untuk [suggestionsFor]; dimuat bersama saran dan dipakai langsung saat menekan cari. */
     private var suggestionAlbums: List<ArtistAlbum> = emptyList()
 
+    private var textSuggestJob: Job? = null
+
+    /** Kata kunci yang hasilnya sedang ada di [SearchUiState.textSuggestions]. */
+    private var textSuggestionsFor: String? = null
+
     fun onQueryChange(newQuery: String) {
         _state.update { it.copy(query = newQuery) }
         scheduleSuggestions(newQuery.trim())
+        scheduleTextSuggestions(newQuery.trim())
     }
+
+    /**
+     * Saran teks dimuat terpisah dari saran lagu: permintaannya ringan, jadi barisnya muncul
+     * duluan tanpa menunggu lagu/artis/album selesai dimuat.
+     */
+    private fun scheduleTextSuggestions(query: String) {
+        textSuggestJob?.cancel()
+
+        if (query.isEmpty()) {
+            textSuggestionsFor = null
+            _state.update { it.copy(textSuggestions = emptyList()) }
+            return
+        }
+        if (query == textSuggestionsFor) return
+
+        textSuggestJob = viewModelScope.launch {
+            delay(TEXT_SUGGEST_DEBOUNCE_MS)
+            try {
+                val list = MusicRepository.searchSuggestions(query)
+                textSuggestionsFor = query
+                _state.update { it.copy(textSuggestions = list) }
+            } catch (e: CancellationException) {
+                throw e
+            } catch (e: Exception) {
+                // Saran teks hanya pelengkap: gagal dimuat tidak perlu menampilkan error
+            }
+        }
+    }
+
+    /** Ketuk teks saran: isi kotak dengan teks itu lalu langsung cari (tampil sebagai daftar hasil). */
+    fun searchFromSuggestion(text: String) {
+        onQueryChange(text)
+        search(saveToHistory = true)
+    }
+
+    /** Ketuk panah ↗ di saran: hanya mengisi kotak pencarian, belum mencari. */
+    fun fillQuery(text: String) = onQueryChange(text)
 
     private class Found(
         val songs: List<Song>,
@@ -213,6 +258,8 @@ class SearchViewModel(app: Application) : AndroidViewModel(app) {
         suggestionsFor = null
         suggestionArtists = emptyList()
         suggestionAlbums = emptyList()
+        textSuggestJob?.cancel()
+        textSuggestionsFor = null
         _state.value = SearchUiState()
     }
 
@@ -224,5 +271,6 @@ class SearchViewModel(app: Application) : AndroidViewModel(app) {
 
     private companion object {
         const val SUGGEST_DEBOUNCE_MS = 350L
+        const val TEXT_SUGGEST_DEBOUNCE_MS = 150L
     }
 }
