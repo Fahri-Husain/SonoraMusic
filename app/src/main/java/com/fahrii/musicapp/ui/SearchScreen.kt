@@ -64,6 +64,14 @@ import com.fahrii.musicapp.data.ArtistAlbum
 import com.fahrii.musicapp.data.ArtistResult
 import com.fahrii.musicapp.data.Song
 import androidx.compose.foundation.layout.PaddingValues
+import androidx.compose.animation.AnimatedContent
+import androidx.compose.animation.core.tween
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.fadeOut
+import androidx.compose.animation.togetherWith
+
+/** Tahap tampilan di bawah kotak cari; berganti tahap = transisi fade, bukan langsung tukar. */
+private enum class SearchPhase { History, Suggestions, Loading, Error, Empty, Hint, Results }
 
 @Composable
 fun SearchScreen(
@@ -120,110 +128,129 @@ fun SearchScreen(
         )
 
         Box(modifier = Modifier.fillMaxSize()) {
-            when {
-                showHistory -> HistoryList(
-                    entries = history,
-                    onPick = { text ->
-                        dismissKeyboard()
-                        viewModel.onQueryChange(text)
-                        viewModel.search(saveToHistory = true)
-                    },
-                    onFill = viewModel::fillQuery,
-                    onClearAll = viewModel::clearHistory
-                )
+            val phase = when {
+                showHistory -> SearchPhase.History
+                showSuggestions -> SearchPhase.Suggestions
+                state.isLoading -> SearchPhase.Loading
+                state.error != null -> SearchPhase.Error
+                state.hasSearched && state.results.isEmpty() && state.artists.isEmpty() && state.albums.isEmpty() -> SearchPhase.Empty
+                !state.hasSearched && state.results.isEmpty() -> SearchPhase.Hint
+                else -> SearchPhase.Results
+            }
+            AnimatedContent(
+                targetState = phase,
+                modifier = Modifier.fillMaxSize(),
+                transitionSpec = { fadeIn(tween(220)) togetherWith fadeOut(tween(120)) },
+                label = "searchPhase"
+            ) { current ->
+                when (current) {
+                    SearchPhase.History -> HistoryList(
+                        entries = history,
+                        onPick = { text ->
+                            dismissKeyboard()
+                            viewModel.onQueryChange(text)
+                            viewModel.search(saveToHistory = true)
+                        },
+                        onFill = viewModel::fillQuery,
+                        onClearAll = viewModel::clearHistory
+                    )
 
-                showSuggestions -> SuggestionList(
-                    suggestions = state.suggestions,
-                    textSuggestions = state.textSuggestions,
-                    loading = state.suggestionsLoading,
-                    currentSongUrl = currentSongUrl,
-                    isPlaying = isPlaying,
-                    // Ketuk teks: langsung cari dan tampilkan daftar hasil (tidak memutar apa pun)
-                    onSearchText = { text ->
-                        dismissKeyboard()
-                        viewModel.searchFromSuggestion(text)
-                    },
-                    // Ketuk panah ↗: hanya mengisi kotak pencarian; keyboard tetap terbuka
-                    onFillText = viewModel::fillQuery,
-                    onPick = { index ->
-                        val song = state.suggestions[index]
-                        // Judul lagu yang dipilih masuk riwayat; hasil saran juga jadi hasil pencarian
-                        viewModel.addToHistory(song.title)
-                        dismissKeyboard()
-                        viewModel.search()
-                        onSongClick(state.suggestions, index)
-                    }
-                )
-
-                state.isLoading -> CircularProgressIndicator(
-                    modifier = Modifier.align(Alignment.Center)
-                )
-
-                state.error != null -> Text(
-                    text = state.error ?: "",
-                    color = MaterialTheme.colorScheme.error,
-                    modifier = Modifier.align(Alignment.Center)
-                )
-
-                state.hasSearched && state.results.isEmpty() && state.artists.isEmpty() && state.albums.isEmpty() -> Text(
-                    text = "Lagu tidak ditemukan",
-                    modifier = Modifier.align(Alignment.Center)
-                )
-
-                // Belum ada pencarian: tampilan awal berisi petunjuk, supaya halaman tidak kosong
-                !state.hasSearched && state.results.isEmpty() -> SearchHint(
-                    modifier = Modifier.align(Alignment.Center).padding(bottom = 80.dp)
-                )
-
-                else -> LazyColumn(
-                    modifier = Modifier.fillMaxSize(),
-                    contentPadding = PaddingValues(bottom = LocalBottomInset.current),
-                    verticalArrangement = Arrangement.spacedBy(4.dp)
-                ) {
-                    // Artis di atas lagu: foto bulat + nama, ketuk untuk membuka halaman artis
-                    if (state.artists.isNotEmpty()) {
-                        item(key = "header-artists") { SectionTitle("Artis") }
-                        items(state.artists, key = { "artist-${it.name}" }) { artist ->
-                            ArtistRow(
-                                artist = artist,
-                                onClick = {
-                                    viewModel.addToHistory(artist.name)
-                                    dismissKeyboard()
-                                    onArtistClick(artist.name)
-                                }
-                            )
+                    SearchPhase.Suggestions -> SuggestionList(
+                        suggestions = state.suggestions,
+                        textSuggestions = state.textSuggestions,
+                        loading = state.suggestionsLoading,
+                        currentSongUrl = currentSongUrl,
+                        isPlaying = isPlaying,
+                        // Ketuk teks: langsung cari dan tampilkan daftar hasil (tidak memutar apa pun)
+                        onSearchText = { text ->
+                            dismissKeyboard()
+                            viewModel.searchFromSuggestion(text)
+                        },
+                        // Ketuk panah ↗: hanya mengisi kotak pencarian; keyboard tetap terbuka
+                        onFillText = viewModel::fillQuery,
+                        onPick = { index ->
+                            val song = state.suggestions[index]
+                            // Judul lagu yang dipilih masuk riwayat; hasil saran juga jadi hasil pencarian
+                            viewModel.addToHistory(song.title)
+                            dismissKeyboard()
+                            viewModel.search()
+                            onSongClick(state.suggestions, index)
                         }
+                    )
+
+                    SearchPhase.Loading -> Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
+                        CircularProgressIndicator()
                     }
-                    // Judul "Lagu" hanya perlu kalau ada bagian lain (artis/album) yang menyertainya
-                    if (state.results.isNotEmpty() && (state.artists.isNotEmpty() || state.albums.isNotEmpty())) {
-                        item(key = "header-songs") { SectionTitle("Lagu") }
-                    }
-                    itemsIndexed(
-                        state.results,
-                        key = { index, song -> "$index-${song.url}" }
-                    ) { index, song ->
-                        SongRow(
-                            song = song,
-                            isCurrent = song.url == currentSongUrl,
-                            isPlaying = isPlaying,
-                            onClick = {
-                                dismissKeyboard()
-                                onSongClick(state.results, index)
-                            }
+
+                    SearchPhase.Error -> Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
+                        Text(
+                            text = state.error ?: "",
+                            color = MaterialTheme.colorScheme.error
                         )
                     }
 
-                    // Album di bawah lagu: sampul + judul + artis, ketuk untuk membuka halaman album
-                    if (state.albums.isNotEmpty()) {
-                        item(key = "header-albums") { SectionTitle("Album") }
-                        items(state.albums, key = { "album-${it.url}" }) { album ->
-                            AlbumRow(
-                                album = album,
+                    SearchPhase.Empty -> Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
+                        Text(text = "Lagu tidak ditemukan")
+                    }
+
+                    // Belum ada pencarian: tampilan awal berisi petunjuk, supaya halaman tidak kosong
+                    SearchPhase.Hint -> Box(
+                        Modifier.fillMaxSize().padding(bottom = 80.dp),
+                        contentAlignment = Alignment.Center
+                    ) {
+                        SearchHint()
+                    }
+
+                    SearchPhase.Results -> LazyColumn(
+                        modifier = Modifier.fillMaxSize(),
+                        contentPadding = PaddingValues(bottom = LocalBottomInset.current),
+                        verticalArrangement = Arrangement.spacedBy(4.dp)
+                    ) {
+                        // Artis di atas lagu: foto bulat + nama, ketuk untuk membuka halaman artis
+                        if (state.artists.isNotEmpty()) {
+                            item(key = "header-artists") { SectionTitle("Artis") }
+                            items(state.artists, key = { "artist-${it.name}" }) { artist ->
+                                ArtistRow(
+                                    artist = artist,
+                                    onClick = {
+                                        viewModel.addToHistory(artist.name)
+                                        dismissKeyboard()
+                                        onArtistClick(artist.name)
+                                    }
+                                )
+                            }
+                        }
+                        // Judul "Lagu" hanya perlu kalau ada bagian lain (artis/album) yang menyertainya
+                        if (state.results.isNotEmpty() && (state.artists.isNotEmpty() || state.albums.isNotEmpty())) {
+                            item(key = "header-songs") { SectionTitle("Lagu") }
+                        }
+                        itemsIndexed(
+                            state.results,
+                            key = { index, song -> "$index-${song.url}" }
+                        ) { index, song ->
+                            SongRow(
+                                song = song,
+                                isCurrent = song.url == currentSongUrl,
+                                isPlaying = isPlaying,
                                 onClick = {
                                     dismissKeyboard()
-                                    onAlbumClick(album)
+                                    onSongClick(state.results, index)
                                 }
                             )
+                        }
+
+                        // Album di bawah lagu: sampul + judul + artis, ketuk untuk membuka halaman album
+                        if (state.albums.isNotEmpty()) {
+                            item(key = "header-albums") { SectionTitle("Album") }
+                            items(state.albums, key = { "album-${it.url}" }) { album ->
+                                AlbumRow(
+                                    album = album,
+                                    onClick = {
+                                        dismissKeyboard()
+                                        onAlbumClick(album)
+                                    }
+                                )
+                            }
                         }
                     }
                 }
@@ -491,6 +518,7 @@ private fun HistoryList(
         items(entries.take(MAX_HISTORY_SHOWN), key = { it }) { query ->
             Row(
                 modifier = Modifier
+                    .animateItem()
                     .fillMaxWidth()
                     .clickable { onPick(query) }
                     .padding(vertical = 4.dp),

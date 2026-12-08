@@ -101,17 +101,19 @@ fun SongListScreen(
                 )
             }
         } else {
+            val keys = remember(songs) { stableSongKeys(songs) }
             LazyColumn(
                 modifier = Modifier.fillMaxSize(),
                 contentPadding = PaddingValues(bottom = LocalBottomInset.current)
             ) {
                 itemsIndexed(
                     songs,
-                    key = { index, song -> "$index-${song.url}" }
+                    key = { index, _ -> keys[index] }
                 ) { index, song ->
                     val isCurrent = song.url == currentSongUrl
                     Row(
                         modifier = Modifier
+                            .animateItem()
                             .fillMaxWidth()
                             .clickable { onPlay(songs, index) }
                             .padding(vertical = 8.dp),

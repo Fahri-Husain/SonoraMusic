@@ -48,7 +48,16 @@ class AlbumRepository(dir: File) {
 
         scope.launch {
             try {
-                val album = limiter.withPermit { MusicRepository.findAlbumName(key) }
+                val album = limiter.withPermit {
+                    // Lagu Beranda (Deezer) berurl "sonora://search?q=...": cari dulu video YouTube Music-nya,
+                    // baru baca albumnya dari deskripsi. Entri album ("sonora://album") bukan lagu, dilewati.
+                    val videoUrl = when {
+                        key.startsWith(ALBUM_ENTRY_PREFIX) -> null
+                        key.startsWith("sonora://") -> MusicRepository.resolveSongMeta(key)?.song?.url
+                        else -> key
+                    }
+                    videoUrl?.let { MusicRepository.findAlbumName(it) }
+                }
                 if (album != null) {
                     _albums.update { it + (key to album) }
                     persist()

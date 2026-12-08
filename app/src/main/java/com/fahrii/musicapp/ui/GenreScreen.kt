@@ -4,6 +4,12 @@ import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.animation.AnimatedContent
+import androidx.compose.animation.SizeTransform
+import androidx.compose.animation.core.tween
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.fadeOut
+import androidx.compose.animation.togetherWith
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
@@ -81,7 +87,7 @@ fun GenreScreen(
             modifier = Modifier.fillMaxSize().glassSource(backdrop),
             contentPadding = PaddingValues(bottom = 24.dp + LocalBottomInset.current)
         ) {
-            item {
+            item(key = "header") {
                 Column(modifier = Modifier.fillMaxWidth()) {
                     CoverCollageHeader(urls = songs.take(4).map { it.thumbnailUrl }) {
                         Text(
@@ -117,9 +123,9 @@ fun GenreScreen(
 
             // ---- Lagu populer ----
             when {
-                state.loading -> item {
+                state.loading -> item(key = "loading") {
                     Row(
-                        modifier = Modifier.fillMaxWidth().padding(top = 32.dp),
+                        modifier = Modifier.animateItem().fillMaxWidth().padding(top = 32.dp),
                         horizontalArrangement = Arrangement.Center,
                         verticalAlignment = Alignment.CenterVertically
                     ) {
@@ -129,41 +135,44 @@ fun GenreScreen(
                     }
                 }
 
-                state.failed || songs.isEmpty() -> item {
+                state.failed || songs.isEmpty() -> item(key = "failed") {
                     Text(
                         text = "Lagu genre ini tidak bisa dimuat. Periksa koneksi internet.",
                         fontSize = 14.sp,
                         color = Sonora.TextSecondary,
                         textAlign = TextAlign.Center,
-                        modifier = Modifier.fillMaxWidth().padding(vertical = 24.dp, horizontal = 16.dp)
+                        modifier = Modifier.animateItem().fillMaxWidth().padding(vertical = 24.dp, horizontal = 16.dp)
                     )
                 }
 
                 else -> {
-                    item {
+                    item(key = "songs-title") {
                         ShelfTitle(
+                            modifier = Modifier.animateItem(),
                             title = "Lagu populer",
                             // Panah kanan hanya kalau memang ada lagu lain yang belum tampil
                             onSeeAll = if (songs.size > SONG_PREVIEW) onSeeAllSongs else null
                         )
                     }
                     itemsIndexed(songs.take(SONG_PREVIEW), key = { index, song -> "$index-${song.url}" }) { index, song ->
-                        TrackRow(
-                            number = index + 1,
-                            song = song,
-                            isCurrent = song.url == currentSongUrl,
-                            isPlaying = isPlaying,
-                            // Antrian tetap seluruh daftar, jadi lagu berikutnya lanjut walau rak dipersingkat
-                            onClick = { onPlay(songs, index) }
-                        )
+                        Box(modifier = Modifier.animateItem()) {
+                            TrackRow(
+                                number = index + 1,
+                                song = song,
+                                isCurrent = song.url == currentSongUrl,
+                                isPlaying = isPlaying,
+                                // Antrian tetap seluruh daftar, jadi lagu berikutnya lanjut walau rak dipersingkat
+                                onClick = { onPlay(songs, index) }
+                            )
+                        }
                     }
                 }
             }
 
             // ---- Artis populer ----
             if (state.artists.isNotEmpty()) {
-                item {
-                    Column {
+                item(key = "artists") {
+                    Column(modifier = Modifier.animateItem()) {
                         ShelfTitle(title = "Artis populer", modifier = Modifier.padding(top = 16.dp))
                         LazyRow(
                             contentPadding = PaddingValues(horizontal = 20.dp),
@@ -179,26 +188,36 @@ fun GenreScreen(
 
             // ---- Album ----
             if (state.albumsLoading || state.albums.isNotEmpty()) {
-                item {
-                    Column {
+                item(key = "albums") {
+                    Column(modifier = Modifier.animateItem()) {
                         ShelfTitle(title = "Album", modifier = Modifier.padding(top = 16.dp))
-                        if (state.albums.isEmpty()) {
-                            Row(
-                                modifier = Modifier.fillMaxWidth().padding(vertical = 12.dp),
-                                horizontalArrangement = Arrangement.Center,
-                                verticalAlignment = Alignment.CenterVertically
-                            ) {
-                                CircularProgressIndicator(modifier = Modifier.size(18.dp), strokeWidth = 2.dp)
-                                Spacer(Modifier.width(12.dp))
-                                Text("Memuat album…", fontSize = 14.sp, color = Sonora.TextSecondary)
-                            }
-                        } else {
-                            LazyRow(
-                                contentPadding = PaddingValues(horizontal = 20.dp),
-                                horizontalArrangement = Arrangement.spacedBy(14.dp)
-                            ) {
-                                itemsIndexed(state.albums, key = { index, album -> "$index-${album.url}" }) { _, album ->
-                                    AlbumTile(album, onClick = { onOpenAlbum(album) })
+                        // "Memuat album…" memudar ke rak album, tingginya ikut menyesuaikan
+                        AnimatedContent(
+                            targetState = state.albums.isEmpty(),
+                            modifier = Modifier.fillMaxWidth(),
+                            transitionSpec = {
+                                (fadeIn(tween(320)) togetherWith fadeOut(tween(160))).using(SizeTransform(clip = false))
+                            },
+                            label = "albumShelf"
+                        ) { empty ->
+                            if (empty) {
+                                Row(
+                                    modifier = Modifier.fillMaxWidth().padding(vertical = 12.dp),
+                                    horizontalArrangement = Arrangement.Center,
+                                    verticalAlignment = Alignment.CenterVertically
+                                ) {
+                                    CircularProgressIndicator(modifier = Modifier.size(18.dp), strokeWidth = 2.dp)
+                                    Spacer(Modifier.width(12.dp))
+                                    Text("Memuat album…", fontSize = 14.sp, color = Sonora.TextSecondary)
+                                }
+                            } else {
+                                LazyRow(
+                                    contentPadding = PaddingValues(horizontal = 20.dp),
+                                    horizontalArrangement = Arrangement.spacedBy(14.dp)
+                                ) {
+                                    itemsIndexed(state.albums, key = { index, album -> "$index-${album.url}" }) { _, album ->
+                                        AlbumTile(album, onClick = { onOpenAlbum(album) })
+                                    }
                                 }
                             }
                         }

@@ -42,6 +42,16 @@ import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.ui.geometry.CornerRadius
 import androidx.compose.runtime.State
+import androidx.compose.animation.AnimatedContent
+import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.animation.Crossfade
+import androidx.compose.animation.EnterTransition
+import androidx.compose.animation.ExitTransition
+import androidx.compose.animation.SizeTransform
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.fadeOut
+import androidx.compose.animation.scaleIn
+import androidx.compose.animation.togetherWith
 import androidx.compose.animation.core.LinearEasing
 import androidx.compose.animation.core.RepeatMode
 import androidx.compose.animation.core.animateFloat
@@ -272,22 +282,43 @@ fun HomeScreen(
             item {
                 Column {
                     SectionTitle("Artis Pilihan")
-                    if (state.isLoading) {
-                        repeat(3) { index -> ArtistRowSkeleton(rank = index + 1) }
-                    } else {
-                        artists.forEachIndexed { index, artist ->
-                            ArtistRow(
-                                rank = index + 1,
-                                artist = artist,
-                                subscribers = subscribers[artist.name],
-                                onClick = { onArtistClick(artist.name) }
-                            )
+                    LoadingSwap(state.isLoading, modifier = Modifier.fillMaxWidth()) { isLoading ->
+                        Column {
+                            if (isLoading) {
+                                repeat(3) { index -> ArtistRowSkeleton(rank = index + 1) }
+                            } else {
+                                artists.forEachIndexed { index, artist ->
+                                    ArtistRow(
+                                        rank = index + 1,
+                                        artist = artist,
+                                        subscribers = subscribers[artist.name],
+                                        onClick = { onArtistClick(artist.name) }
+                                    )
+                                }
+                            }
                         }
                     }
                 }
             }
         }
     }
+}
+
+/** Skeleton -> konten: memudar halus dan tingginya ikut menyesuaikan, bukan langsung tukar. */
+@Composable
+private fun LoadingSwap(
+    loading: Boolean,
+    modifier: Modifier = Modifier,
+    content: @Composable (Boolean) -> Unit
+) {
+    AnimatedContent(
+        targetState = loading,
+        modifier = modifier,
+        transitionSpec = {
+            (fadeIn(tween(320)) togetherWith fadeOut(tween(160))).using(SizeTransform(clip = false))
+        },
+        label = "loadingSwap"
+    ) { isLoading -> content(isLoading) }
 }
 
 private val HomeGlowPalette = listOf(
@@ -511,25 +542,38 @@ private fun QuickPickCard(
                         panelShape
                     )
             )
-            if (loading) {
-                Box(modifier = Modifier.matchParentSize().shimmerBackground())
+            // Shimmer memudar keluar, tombol putar muncul membesar halus saat data siap
+            AnimatedVisibility(
+                visible = loading,
+                modifier = Modifier.matchParentSize(),
+                enter = EnterTransition.None,
+                exit = fadeOut(tween(320))
+            ) {
+                Box(modifier = Modifier.fillMaxSize().shimmerBackground())
             }
-            if (!loading) Box(
+            AnimatedVisibility(
+                visible = !loading,
                 modifier = Modifier
                     .align(Alignment.TopStart)
-                    .padding(start = 12.dp, top = 12.dp)
-                    .size(40.dp)
-                    .clip(CircleShape)
-                    .background(Color.White)
-                    .clickable(onClick = onPlay),
-                contentAlignment = Alignment.Center
+                    .padding(start = 12.dp, top = 12.dp),
+                enter = fadeIn(tween(320)) + scaleIn(initialScale = 0.6f, animationSpec = tween(320)),
+                exit = ExitTransition.None
             ) {
-                Icon(
-                    imageVector = AppIcons.Play,
-                    contentDescription = "Putar",
-                    tint = Color.Black,
-                    modifier = Modifier.size(18.dp)
-                )
+                Box(
+                    modifier = Modifier
+                        .size(40.dp)
+                        .clip(CircleShape)
+                        .background(Color.White)
+                        .clickable(onClick = onPlay),
+                    contentAlignment = Alignment.Center
+                ) {
+                    Icon(
+                        imageVector = AppIcons.Play,
+                        contentDescription = "Putar",
+                        tint = Color.Black,
+                        modifier = Modifier.size(18.dp)
+                    )
+                }
             }
         }
 
@@ -542,14 +586,18 @@ private fun QuickPickCard(
                     end = 14.dp
                 )
         ) {
-            if (loading) {
-                Spacer(Modifier.height(3.dp))
-                Box(modifier = Modifier.width(88.dp).height(13.dp).shimmerBackground(RoundedCornerShape(6.dp)))
-                Spacer(Modifier.height(7.dp))
-                Box(modifier = Modifier.width(130.dp).height(11.dp).shimmerBackground(RoundedCornerShape(6.dp)))
-            } else {
-                Text(pick.label, fontSize = 14.sp, fontWeight = FontWeight.Bold, maxLines = 1, overflow = TextOverflow.Ellipsis)
-                Text(pick.subtitle, fontSize = 12.sp, color = LocalSonoraPalette.current.textSecondary, maxLines = 1, overflow = TextOverflow.Ellipsis)
+            Crossfade(targetState = loading, animationSpec = tween(320), label = "pickText") { isLoading ->
+                Column {
+                    if (isLoading) {
+                        Spacer(Modifier.height(3.dp))
+                        Box(modifier = Modifier.width(88.dp).height(13.dp).shimmerBackground(RoundedCornerShape(6.dp)))
+                        Spacer(Modifier.height(7.dp))
+                        Box(modifier = Modifier.width(130.dp).height(11.dp).shimmerBackground(RoundedCornerShape(6.dp)))
+                    } else {
+                        Text(pick.label, fontSize = 14.sp, fontWeight = FontWeight.Bold, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                        Text(pick.subtitle, fontSize = 12.sp, color = LocalSonoraPalette.current.textSecondary, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                    }
+                }
             }
         }
     }
@@ -644,7 +692,7 @@ private fun SongCardRow(
         horizontalArrangement = Arrangement.spacedBy(16.dp)
     ) {
         if (loading) {
-            items(4) { SongCardSkeleton() }
+            items(4) { SongCardSkeleton(Modifier.animateItem()) }
         } else if (songs.isNotEmpty()) {
             itemsIndexed(songs, key = { index, song -> "$index-${song.url}" }) { index, song ->
                 SongCard(
@@ -657,7 +705,8 @@ private fun SongCardRow(
                             val start = playable.indexOfFirst { it.url == song.url }
                             if (start >= 0) onPlay(playable, start, source)
                         }
-                    }
+                    },
+                    modifier = Modifier.animateItem()
                 )
             }
         }
@@ -666,8 +715,8 @@ private fun SongCardRow(
 
 /** Penanda kartu lagu selagi memuat: bentuknya sama dengan [SongCard] (cover, artis, judul). */
 @Composable
-private fun SongCardSkeleton() {
-    Column(modifier = Modifier.width(132.dp)) {
+private fun SongCardSkeleton(modifier: Modifier = Modifier) {
+    Column(modifier = modifier.width(132.dp)) {
         Box(modifier = Modifier.size(132.dp).shimmerBackground(RoundedCornerShape(14.dp)))
         Spacer(Modifier.height(10.dp))
         Box(modifier = Modifier.width(96.dp).height(12.dp).shimmerBackground(RoundedCornerShape(6.dp)))
@@ -677,11 +726,11 @@ private fun SongCardSkeleton() {
 }
 
 @Composable
-private fun SongCard(song: Song, onClick: () -> Unit) {
+private fun SongCard(song: Song, onClick: () -> Unit, modifier: Modifier = Modifier) {
     val shape = RoundedCornerShape(14.dp)
     val palette = LocalSonoraPalette.current
 
-    Column(modifier = Modifier.width(132.dp).clickable(onClick = onClick)) {
+    Column(modifier = modifier.width(132.dp).clickable(onClick = onClick)) {
         AsyncImage(
             model = song.thumbnailUrl,
             contentDescription = null,
@@ -730,32 +779,36 @@ private fun QuickPickChip(
             .clickable(enabled = !loading, onClick = onClick),
         verticalAlignment = Alignment.CenterVertically
     ) {
-        if (loading) {
-            // Skeleton: gambar dan teks disembunyikan sampai semua section selesai dimuat
-            Box(modifier = Modifier.size(56.dp).shimmerBackground())
-            Box(
-                modifier = Modifier
-                    .padding(horizontal = 12.dp)
-                    .width(72.dp)
-                    .height(13.dp)
-                    .shimmerBackground(RoundedCornerShape(6.dp))
-            )
-        } else {
-            AsyncImage(
-                model = pick.songs.firstOrNull()?.thumbnailUrl,
-                contentDescription = null,
-                contentScale = ContentScale.Crop,
-                modifier = Modifier.size(56.dp).background(palette.surfaceHigh)
-            )
-            Text(
-                text = pick.label,
-                fontFamily = outfitFamily(),
-                fontSize = 14.sp,
-                fontWeight = FontWeight.Medium,
-                maxLines = 1,
-                overflow = TextOverflow.Ellipsis,
-                modifier = Modifier.padding(horizontal = 12.dp)
-            )
+        Crossfade(targetState = loading, animationSpec = tween(320), label = "chipSwap") { isLoading ->
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                if (isLoading) {
+                    // Skeleton: gambar dan teks disembunyikan sampai semua section selesai dimuat
+                    Box(modifier = Modifier.size(56.dp).shimmerBackground())
+                    Box(
+                        modifier = Modifier
+                            .padding(horizontal = 12.dp)
+                            .width(72.dp)
+                            .height(13.dp)
+                            .shimmerBackground(RoundedCornerShape(6.dp))
+                    )
+                } else {
+                    AsyncImage(
+                        model = pick.songs.firstOrNull()?.thumbnailUrl,
+                        contentDescription = null,
+                        contentScale = ContentScale.Crop,
+                        modifier = Modifier.size(56.dp).background(palette.surfaceHigh)
+                    )
+                    Text(
+                        text = pick.label,
+                        fontFamily = outfitFamily(),
+                        fontSize = 14.sp,
+                        fontWeight = FontWeight.Medium,
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis,
+                        modifier = Modifier.padding(horizontal = 12.dp)
+                    )
+                }
+            }
         }
     }
 }
@@ -773,65 +826,67 @@ private fun TrendingList(
 ){
     val palette = LocalSonoraPalette.current
     val playable = songs.filterNot { it.isAlbumEntry() }
-    Column(modifier = Modifier.fillMaxWidth()) {
-        if (loading) {
-            repeat(TRENDING_LIMIT) {
-                Row(
-                    modifier = Modifier.fillMaxWidth().height(56.dp).padding(horizontal = 20.dp),
-                    verticalAlignment = Alignment.CenterVertically
-                ) {
-                    Spacer(Modifier.width(32.dp))
-                    Box(modifier = Modifier.size(48.dp).shimmerBackground(RoundedCornerShape(10.dp)))
-                    Spacer(Modifier.width(12.dp))
-                    Box(modifier = Modifier.width(140.dp).height(12.dp).shimmerBackground(RoundedCornerShape(6.dp)))
-                }
-            }
-        } else {
-            playable.forEachIndexed { index, song ->
-                val isCurrent = song.url == currentSongUrl
-                Row(
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .height(56.dp)
-                        .clickable {
-                            if (isCurrent) onTogglePlay() else onPlay(playable, index, "Lagu Trending")
-                        }
-                        .padding(start = 20.dp, end = 8.dp),
-                    verticalAlignment = Alignment.CenterVertically
-                ) {
-                    Text(
-                        text = "${index + 1}",
-                        fontFamily = outfitFamily(),
-                        fontSize = 17.sp,
-                        fontWeight = if (isCurrent) FontWeight.Bold else FontWeight.Medium,
-                        color = if (index == 0) palette.textSecondary else palette.textSecondary,
-                        modifier = Modifier.width(32.dp)
-                    )
-                    AsyncImage(
-                        model = song.thumbnailUrl,
-                        contentDescription = null,
-                        contentScale = ContentScale.Crop,
-                        modifier = Modifier.size(48.dp).clip(RoundedCornerShape(10.dp)).background(palette.surface)
-                    )
-                    Spacer(Modifier.width(12.dp))
-                    Column(modifier = Modifier.weight(1f)) {
-                        Text(text = song.title, fontFamily = outfitFamily(), fontSize = 15.sp, fontWeight = FontWeight.Medium, maxLines = 1, overflow = TextOverflow.Ellipsis)
-                        Text(text = artistLabel(song), fontSize = 13.sp, color = palette.textSecondary, maxLines = 1, overflow = TextOverflow.Ellipsis)
+    LoadingSwap(loading, modifier = Modifier.fillMaxWidth()) { isLoading ->
+        Column(modifier = Modifier.fillMaxWidth()) {
+            if (isLoading) {
+                repeat(TRENDING_LIMIT) {
+                    Row(
+                        modifier = Modifier.fillMaxWidth().height(56.dp).padding(horizontal = 20.dp),
+                        verticalAlignment = Alignment.CenterVertically
+                    ) {
+                        Spacer(Modifier.width(32.dp))
+                        Box(modifier = Modifier.size(48.dp).shimmerBackground(RoundedCornerShape(10.dp)))
+                        Spacer(Modifier.width(12.dp))
+                        Box(modifier = Modifier.width(140.dp).height(12.dp).shimmerBackground(RoundedCornerShape(6.dp)))
                     }
-                    if (song.durationSeconds > 0) {
+                }
+            } else {
+                playable.forEachIndexed { index, song ->
+                    val isCurrent = song.url == currentSongUrl
+                    Row(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .height(56.dp)
+                            .clickable {
+                                if (isCurrent) onTogglePlay() else onPlay(playable, index, "Lagu Trending")
+                            }
+                            .padding(start = 20.dp, end = 8.dp),
+                        verticalAlignment = Alignment.CenterVertically
+                    ) {
                         Text(
-                            text = formatTrackDuration(song.durationSeconds),
-                            fontSize = 12.sp,
-                            color = palette.textSecondary,
-                            maxLines = 1
+                            text = "${index + 1}",
+                            fontFamily = outfitFamily(),
+                            fontSize = 17.sp,
+                            fontWeight = if (isCurrent) FontWeight.Bold else FontWeight.Medium,
+                            color = if (index == 0) palette.textSecondary else palette.textSecondary,
+                            modifier = Modifier.width(32.dp)
+                        )
+                        AsyncImage(
+                            model = song.thumbnailUrl,
+                            contentDescription = null,
+                            contentScale = ContentScale.Crop,
+                            modifier = Modifier.size(48.dp).clip(RoundedCornerShape(10.dp)).background(palette.surface)
+                        )
+                        Spacer(Modifier.width(12.dp))
+                        Column(modifier = Modifier.weight(1f)) {
+                            Text(text = song.title, fontFamily = outfitFamily(), fontSize = 15.sp, fontWeight = FontWeight.Medium, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                            Text(text = artistLabel(song), fontSize = 13.sp, color = palette.textSecondary, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                        }
+                        if (song.durationSeconds > 0) {
+                            Text(
+                                text = formatTrackDuration(song.durationSeconds),
+                                fontSize = 12.sp,
+                                color = palette.textSecondary,
+                                maxLines = 1
+                            )
+                        }
+                        Icon(
+                            imageVector = if (isCurrent && isPlaying) AppIcons.Pause else AppIcons.Play,
+                            contentDescription = if (isCurrent && isPlaying) "Jeda" else "Putar",
+                            tint = Sonora.Ink,
+                            modifier = Modifier.padding(12.dp).size(20.dp)
                         )
                     }
-                    Icon(
-                        imageVector = if (isCurrent && isPlaying) AppIcons.Pause else AppIcons.Play,
-                        contentDescription = if (isCurrent && isPlaying) "Jeda" else "Putar",
-                        tint = Sonora.Ink,
-                        modifier = Modifier.padding(12.dp).size(20.dp)
-                    )
                 }
             }
         }
@@ -849,15 +904,17 @@ private fun GenreGrid(loading: Boolean, onGenreClick: (name: String, query: Stri
         genres.chunked(3).forEach { column ->
             Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
                 column.forEach { genre ->
-                    if (loading) {
-                        Box(modifier = Modifier.size(width = 124.dp, height = 44.dp).shimmerBackground(RoundedCornerShape(12.dp)))
-                    } else {
-                        GenrePill(
-                            genre = genre,
-                            onClick = {
-                                onGenreClick(genre.name.replace("\n", " "), genre.query, genre.accent.toArgb())
-                            }
-                        )
+                    Crossfade(targetState = loading, animationSpec = tween(320), label = "genreCell") { isLoading ->
+                        if (isLoading) {
+                            Box(modifier = Modifier.size(width = 124.dp, height = 44.dp).shimmerBackground(RoundedCornerShape(12.dp)))
+                        } else {
+                            GenrePill(
+                                genre = genre,
+                                onClick = {
+                                    onGenreClick(genre.name.replace("\n", " "), genre.query, genre.accent.toArgb())
+                                }
+                            )
+                        }
                     }
                 }
             }

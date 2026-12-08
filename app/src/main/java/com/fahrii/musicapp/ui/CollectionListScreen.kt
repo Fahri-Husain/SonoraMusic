@@ -160,32 +160,37 @@ fun CollectionListScreen(
                 BrandFooter()
             }
         } else {
+            val keys = remember(shown) { stableSongKeys(shown) }
             LazyColumn(
                 modifier = Modifier.fillMaxSize().padding(horizontal = 16.dp),
                 contentPadding = PaddingValues(bottom = LocalBottomInset.current)
             ) {
                 itemsIndexed(
                     shown,
-                    key = { index, song -> "$index-${song.url}" }
+                    key = { index, _ -> keys[index] }
                 ) { index, song ->
-                    CollectionSongRow(
-                        song = song,
-                        isCurrent = song.url == currentSongUrl,
-                        isPlaying = isPlaying,
-                        onClick = { onPlay(shown, index) },
-                        onMore = {
-                            val remove = if (removeLabel != null && onRemove != null) {
-                                SongMenuRemove(removeLabel) { onRemove(song) }
-                            } else null
-                            songMenu.show(song, remove)
-                        }
-                    )
+                    Box(modifier = Modifier.animateItem()) {
+                        CollectionSongRow(
+                            song = song,
+                            isCurrent = song.url == currentSongUrl,
+                            isPlaying = isPlaying,
+                            onClick = { onPlay(shown, index) },
+                            onMore = {
+                                val remove = if (removeLabel != null && onRemove != null) {
+                                    SongMenuRemove(removeLabel) { onRemove(song) }
+                                } else null
+                                songMenu.show(song, remove)
+                            }
+                        )
+                    }
                 }
                 // Teks merek berada di bawah trek lagu terakhir
                 item(key = "brand-footer") {
-                    Spacer(Modifier.height(20.dp))
-                    BrandFooter()
-                    Spacer(Modifier.height(12.dp))
+                    Column(modifier = Modifier.animateItem()) {
+                        Spacer(Modifier.height(20.dp))
+                        BrandFooter()
+                        Spacer(Modifier.height(12.dp))
+                    }
                 }
             }
         }

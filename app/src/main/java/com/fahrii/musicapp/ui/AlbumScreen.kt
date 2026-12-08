@@ -69,7 +69,7 @@ fun AlbumScreen(
             modifier = Modifier.fillMaxSize().glassSource(backdrop),
             contentPadding = PaddingValues(bottom = 24.dp + LocalBottomInset.current)
         ) {
-            item {
+            item(key = "header") {
                 Column(modifier = Modifier.fillMaxWidth()) {
                     CoverCollageHeader(urls = listOf(state.coverUrl)) {
                         Text(
@@ -120,22 +120,22 @@ fun AlbumScreen(
             }
 
             when {
-                state.loading -> item {
+                state.loading -> item(key = "loading") {
                     Box(
-                        modifier = Modifier.fillMaxWidth().padding(vertical = 32.dp),
+                        modifier = Modifier.animateItem().fillMaxWidth().padding(vertical = 32.dp),
                         contentAlignment = Alignment.Center
                     ) {
                         CircularProgressIndicator(modifier = Modifier.size(28.dp), strokeWidth = 2.dp)
                     }
                 }
 
-                state.failed || songs.isEmpty() -> item {
+                state.failed || songs.isEmpty() -> item(key = "failed") {
                     Text(
                         text = "Tracklist album ini tidak bisa dimuat.",
                         fontSize = 14.sp,
                         color = Sonora.TextSecondary,
                         textAlign = TextAlign.Center,
-                        modifier = Modifier.fillMaxWidth().padding(vertical = 24.dp, horizontal = 16.dp)
+                        modifier = Modifier.animateItem().fillMaxWidth().padding(vertical = 24.dp, horizontal = 16.dp)
                     )
                 }
 
@@ -146,7 +146,7 @@ fun AlbumScreen(
                         isCurrent = song.url == currentSongUrl,
                         isPlaying = isPlaying,
                         onClick = { onPlay(songs, index) },
-                        modifier = Modifier.padding(start = 16.dp, end = 4.dp)
+                        modifier = Modifier.animateItem().padding(start = 16.dp, end = 4.dp)
                     )
                 }
             }

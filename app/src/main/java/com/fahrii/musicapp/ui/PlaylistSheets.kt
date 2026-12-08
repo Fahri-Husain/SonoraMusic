@@ -1,6 +1,13 @@
 package com.fahrii.musicapp.ui
 
 import androidx.compose.foundation.clickable
+import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.animation.Crossfade
+import androidx.compose.animation.core.tween
+import androidx.compose.animation.expandVertically
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.fadeOut
+import androidx.compose.animation.shrinkVertically
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ColumnScope
 import androidx.compose.foundation.layout.Row
@@ -98,12 +105,15 @@ private fun SheetItem(
             .padding(horizontal = 32.dp, vertical = 8.dp),
         verticalAlignment = Alignment.CenterVertically
     ) {
-        Icon(
-            imageVector = icon,
-            contentDescription = null,
-            tint = if (enabled) iconTint else SheetDisabled,
-            modifier = Modifier.size(24.dp)
-        )
+        // Ikon yang berganti (suka, unduh, ceklis playlist) memudar halus, bukan langsung tukar
+        Crossfade(targetState = icon, animationSpec = tween(180), label = "sheetIcon") { current ->
+            Icon(
+                imageVector = current,
+                contentDescription = null,
+                tint = if (enabled) iconTint else SheetDisabled,
+                modifier = Modifier.size(24.dp)
+            )
+        }
         Spacer(Modifier.width(22.dp))
         Text(
             text = text,
@@ -238,8 +248,12 @@ fun SongOptionsSheet(
         SheetItem(AppIcons.Queue, "Tambahkan ke daftar antri", onClick = { dismissThen(onAddToQueue) })
         SheetItem(AppIcons.Artist, "Artis", onClick = { dismissThen(onOpenArtist) })
         // Nama album baru muncul setelah ketemu (dicari di latar belakang saat menu dibuka)
-        if (albumName != null) {
-            SheetItem(AppIcons.Album, albumName, onClick = { dismissThen(onOpenAlbum) })
+        AnimatedVisibility(
+            visible = albumName != null,
+            enter = expandVertically(tween(220)) + fadeIn(tween(220)),
+            exit = shrinkVertically(tween(160)) + fadeOut(tween(120))
+        ) {
+            SheetItem(AppIcons.Album, albumName.orEmpty(), onClick = { dismissThen(onOpenAlbum) })
         }
         SheetItem(AppIcons.Radio, "Putar radio", onClick = { dismissThen(onPlayRadio) })
         SheetItem(AppIcons.Share, "Bagikan", onClick = { dismissThen(onShare) })

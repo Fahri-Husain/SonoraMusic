@@ -8,6 +8,8 @@ import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.PickVisualMediaRequest
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.animation.animateColorAsState
+import androidx.compose.animation.core.FastOutSlowInEasing
+import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.background
 import androidx.compose.foundation.basicMarquee
@@ -18,10 +20,12 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.requiredWidth
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.foundation.layout.width
@@ -63,6 +67,7 @@ import androidx.compose.ui.graphics.lerp
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.layout.boundsInRoot
 import androidx.compose.ui.layout.onGloballyPositioned
+import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontWeight
@@ -162,6 +167,8 @@ fun PlaylistScreen(
             SortMode.ARTIST -> filtered.sortedBy { it.artist.lowercase() }
         }
     }
+    // Kunci tetap per lagu, supaya baris yang dihapus atau digeser berpindah dengan animasi
+    val shownKeys = remember(shown) { stableSongKeys(shown) }
     // Geser urutan hanya masuk akal untuk urutan kustom dan daftar utuh (tanpa filter)
     val canReorder = sortMode == SortMode.CUSTOM && query.isBlank()
     LaunchedEffect(canReorder) { if (!canReorder) reorderMode = false }
@@ -199,6 +206,13 @@ fun PlaylistScreen(
         query = ""
     }
 
+    // 0 = pil Cari + Opsi, 1 = kolom cari terbuka penuh. Pil memudar sambil kolom melebar dari kanan
+    val searchProgress by animateFloatAsState(
+        targetValue = if (searching) 1f else 0f,
+        animationSpec = tween(340, easing = FastOutSlowInEasing),
+        label = "searchProgress"
+    )
+    val searchFullWidth = (LocalConfiguration.current.screenWidthDp - 72).dp
     val searchFocus = remember { FocusRequester() }
     LaunchedEffect(searching) {
         if (searching) runCatching { searchFocus.requestFocus() }
@@ -339,19 +353,21 @@ fun PlaylistScreen(
                         }
                     }
                 } else {
-                    itemsIndexed(shown, key = { index, song -> "$index-${song.url}" }) { index, song ->
-                        PlaylistTrackRow(
-                            song = song,
-                            isCurrent = song.url == currentSongUrl,
-                            isPlaying = isPlaying,
-                            reorder = reorderMode,
-                            canMoveUp = index > 0,
-                            canMoveDown = index < shown.lastIndex,
-                            onClick = { onPlay(shown, index) },
-                            onMore = { menuSong = song },
-                            onMoveUp = { onMoveSong(index, index - 1) },
-                            onMoveDown = { onMoveSong(index, index + 1) }
-                        )
+                    itemsIndexed(shown, key = { index, _ -> shownKeys[index] }) { index, song ->
+                        Box(modifier = Modifier.animateItem()) {
+                            PlaylistTrackRow(
+                                song = song,
+                                isCurrent = song.url == currentSongUrl,
+                                isPlaying = isPlaying,
+                                reorder = reorderMode,
+                                canMoveUp = index > 0,
+                                canMoveDown = index < shown.lastIndex,
+                                onClick = { onPlay(shown, index) },
+                                onMore = { menuSong = song },
+                                onMoveUp = { onMoveSong(index, index - 1) },
+                                onMoveDown = { onMoveSong(index, index + 1) }
+                            )
+                        }
                     }
                 }
             }
@@ -368,7 +384,7 @@ fun PlaylistScreen(
                 glassDark = true,
                 // Setelah pil kaca di header ikut terbawa naik, aksi yang sama muncul polos di bar atas
                 trailing = { barAlpha, enabled ->
-                    if (!searching) {
+                    if (searchProgress < 1f) {
                         Row(
                             modifier = Modifier
                                 .align(Alignment.TopEnd)
@@ -376,7 +392,7 @@ fun PlaylistScreen(
                                 .padding(end = 12.dp, top = 8.dp)
                                 .height(40.dp)
                                 .width(88.dp)
-                                .alpha(barAlpha),
+                                .alpha(barAlpha * (1f - (searchProgress * 2.5f).coerceAtMost(1f))),
                             horizontalArrangement = Arrangement.SpaceEvenly,
                             verticalAlignment = Alignment.CenterVertically
                         ) {
@@ -403,18 +419,64 @@ fun PlaylistScreen(
                 }
             )
 
-            if (searching) {
-                // Kolom cari menggantikan pil Cari + Opsi, melebar dari kanan sampai dekat tombol kembali
-                Box(
-                    modifier = Modifier
-                        .align(Alignment.TopEnd)
-                        .fillMaxWidth()
-                        .statusBarsPadding()
-                        .padding(start = 60.dp, end = 12.dp, top = 8.dp)
-                        .height(40.dp)
-                ) {
-                    Box(modifier = Modifier.matchParentSize().glass(backdrop, CircleShape, dark = true))
-                    Row(modifier = Modifier.fillMaxSize(), verticalAlignment = Alignment.CenterVertically) {
+            // Satu pil kaca saja: lebarnya melebar dari 88dp (Cari + Opsi) ke selebar kolom cari. Isi pil
+            // memudar keluar, isi kolom cari memudar masuk di atas latar kaca yang sama, jadi tidak dobel
+            Box(
+                modifier = Modifier
+                    .align(Alignment.TopEnd)
+                    .statusBarsPadding()
+                    .padding(end = 12.dp, top = 8.dp)
+                    .graphicsLayer {
+                        val atTop = listState.firstVisibleItemIndex == 0
+                        val scrolled = if (atTop) listState.firstVisibleItemScrollOffset.toFloat() else Float.MAX_VALUE
+                        // Pil terbawa naik saat di-scroll; kolom cari yang terbuka tetap di tempatnya
+                        translationY = -scrolled.coerceAtMost(100_000f) * (1f - searchProgress)
+                        alpha = if (atTop) 1f else searchProgress
+                    }
+                    .width(88.dp + (searchFullWidth - 88.dp) * searchProgress)
+                    .height(40.dp)
+                    .clip(CircleShape)
+            ) {
+                Box(modifier = Modifier.matchParentSize().glass(backdrop, CircleShape, dark = true))
+                if (searchProgress < 1f) {
+                    Row(
+                        modifier = Modifier
+                            .requiredWidth(88.dp)
+                            .fillMaxHeight()
+                            .align(Alignment.CenterEnd)
+                            .graphicsLayer { alpha = 1f - (searchProgress * 2.5f).coerceAtMost(1f) },
+                        horizontalArrangement = Arrangement.SpaceEvenly,
+                        verticalAlignment = Alignment.CenterVertically
+                    ) {
+                        Box(
+                            modifier = Modifier
+                                .size(40.dp)
+                                .clip(CircleShape)
+                                .clickable(enabled = !searching) { searching = true },
+                            contentAlignment = Alignment.Center
+                        ) {
+                            Icon(AppIcons.Search, contentDescription = "Cari", tint = PlaylistInk, modifier = Modifier.size(18.dp))
+                        }
+                        Box(
+                            modifier = Modifier
+                                .size(40.dp)
+                                .clip(CircleShape)
+                                .clickable(enabled = !searching) { showPlaylistMenu = true },
+                            contentAlignment = Alignment.Center
+                        ) {
+                            Icon(AppIcons.MoreVert, contentDescription = "Opsi", tint = PlaylistInk, modifier = Modifier.size(18.dp))
+                        }
+                    }
+                }
+                if (searching || searchProgress > 0f) {
+                    Row(
+                        modifier = Modifier
+                            .requiredWidth(searchFullWidth)
+                            .fillMaxHeight()
+                            .align(Alignment.CenterEnd)
+                            .graphicsLayer { alpha = ((searchProgress - 0.35f) / 0.65f).coerceIn(0f, 1f) },
+                        verticalAlignment = Alignment.CenterVertically
+                    ) {
                         Icon(
                             imageVector = AppIcons.Search,
                             contentDescription = null,
@@ -451,52 +513,6 @@ fun PlaylistScreen(
                             contentAlignment = Alignment.Center
                         ) {
                             Icon(AppIcons.Close, contentDescription = "Tutup pencarian", tint = PlaylistInk, modifier = Modifier.size(16.dp))
-                        }
-                    }
-                }
-            } else {
-                // Pil kaca di kanan atas: Cari + titik tiga (menu playlist). Seperti tombol kembali, ia
-                // menempel di header dan ikut terbawa naik saat daftar di-scroll, lalu hilang
-                Box(
-                    modifier = Modifier
-                        .align(Alignment.TopEnd)
-                        .statusBarsPadding()
-                        .padding(end = 12.dp, top = 8.dp)
-                        .graphicsLayer {
-                            val scrolled = if (listState.firstVisibleItemIndex == 0) {
-                                listState.firstVisibleItemScrollOffset.toFloat()
-                            } else {
-                                Float.MAX_VALUE
-                            }
-                            translationY = -scrolled.coerceAtMost(100_000f)
-                            alpha = if (listState.firstVisibleItemIndex == 0) 1f else 0f
-                        }
-                        .height(40.dp)
-                        .width(88.dp)
-                ) {
-                    Box(modifier = Modifier.matchParentSize().glass(backdrop, CircleShape, dark = true))
-                    Row(
-                        modifier = Modifier.fillMaxSize(),
-                        horizontalArrangement = Arrangement.SpaceEvenly,
-                        verticalAlignment = Alignment.CenterVertically
-                    ) {
-                        Box(
-                            modifier = Modifier
-                                .size(40.dp)
-                                .clip(CircleShape)
-                                .clickable { searching = true },
-                            contentAlignment = Alignment.Center
-                        ) {
-                            Icon(AppIcons.Search, contentDescription = "Cari", tint = PlaylistInk, modifier = Modifier.size(18.dp))
-                        }
-                        Box(
-                            modifier = Modifier
-                                .size(40.dp)
-                                .clip(CircleShape)
-                                .clickable { showPlaylistMenu = true },
-                            contentAlignment = Alignment.Center
-                        ) {
-                            Icon(AppIcons.MoreVert, contentDescription = "Opsi", tint = PlaylistInk, modifier = Modifier.size(18.dp))
                         }
                     }
                 }

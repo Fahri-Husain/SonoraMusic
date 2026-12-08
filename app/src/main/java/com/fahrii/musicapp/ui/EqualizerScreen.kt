@@ -8,6 +8,11 @@ import androidx.compose.foundation.gestures.detectTapGestures
 import androidx.compose.foundation.gestures.detectVerticalDragGestures
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.animation.animateColorAsState
+import androidx.compose.animation.core.FastOutSlowInEasing
+import androidx.compose.animation.core.animateFloatAsState
+import androidx.compose.animation.core.snap
+import androidx.compose.animation.core.tween
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ColumnScope
@@ -31,6 +36,7 @@ import androidx.compose.material3.SliderDefaults
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.mutableFloatStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberUpdatedState
@@ -313,11 +319,14 @@ private fun EqCard(content: @Composable ColumnScope.() -> Unit) {
 @Composable
 private fun PresetChip(label: String, selected: Boolean, onClick: () -> Unit) {
     val shape = RoundedCornerShape(50)
+    val fill by animateColorAsState(if (selected) Ink else ChipBackground, tween(220), label = "chipFill")
+    val stroke by animateColorAsState(if (selected) Ink else ChipBorder, tween(220), label = "chipStroke")
+    val textColor by animateColorAsState(if (selected) Sonora.DarkBackground else Ink, tween(220), label = "chipText")
     Box(
         modifier = Modifier
             .clip(shape)
-            .background(if (selected) Ink else ChipBackground)
-            .border(1.dp, if (selected) Ink else ChipBorder, shape)
+            .background(fill)
+            .border(1.dp, stroke, shape)
             .selectable(selected = selected, role = Role.RadioButton, onClick = onClick)
             .padding(horizontal = 16.dp, vertical = 9.dp)
     ) {
@@ -325,7 +334,7 @@ private fun PresetChip(label: String, selected: Boolean, onClick: () -> Unit) {
             text = label,
             fontSize = 13.sp,
             fontWeight = FontWeight.Medium,
-            color = if (selected) Sonora.DarkBackground else Ink
+            color = textColor
         )
     }
 }
@@ -346,6 +355,14 @@ private fun BandSlider(
     val thumbPx = with(density) { BandThumbRadius.toPx() }
     val onChangeState = rememberUpdatedState(onChange)
     val range = EqualizerBands.MAX_DB - EqualizerBands.MIN_DB
+    // Ganti preset / atur ulang: knob meluncur ke nilai baru. Saat jari menyeret, knob langsung
+    // mengikuti (tanpa animasi) supaya tidak terasa lambat.
+    var dragging by remember { mutableStateOf(false) }
+    val shownDb by animateFloatAsState(
+        targetValue = valueDb,
+        animationSpec = if (dragging) snap() else tween(320, easing = FastOutSlowInEasing),
+        label = "bandDb"
+    )
 
     // Posisi sentuh (px dari atas) -> dB, dengan ruang selebar jari-jari knob di ujung atas dan bawah
     fun yToDb(y: Float): Float {
@@ -372,7 +389,12 @@ private fun BandSlider(
                 .height(BandTrackHeight)
                 .pointerInput(heightPx, thumbPx) {
                     detectVerticalDragGestures(
-                        onDragStart = { offset -> onChangeState.value(yToDb(offset.y)) },
+                        onDragStart = { offset ->
+                            dragging = true
+                            onChangeState.value(yToDb(offset.y))
+                        },
+                        onDragEnd = { dragging = false },
+                        onDragCancel = { dragging = false },
                         onVerticalDrag = { change, _ ->
                             change.consume()
                             onChangeState.value(yToDb(change.position.y))
@@ -402,7 +424,7 @@ private fun BandSlider(
                 val cx = size.width / 2f
                 val trackW = 4.dp.toPx()
                 val usable = size.height - 2f * thumbPx
-                val fraction = (valueDb - EqualizerBands.MIN_DB) / range
+                val fraction = (shownDb - EqualizerBands.MIN_DB) / range
                 val thumbY = thumbPx + (1f - fraction) * usable
                 val zeroY = thumbPx + 0.5f * usable // rentang simetris, jadi 0 dB selalu di tengah
 
