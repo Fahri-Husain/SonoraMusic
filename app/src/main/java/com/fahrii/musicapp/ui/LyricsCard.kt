@@ -120,37 +120,168 @@ object LyricsCard {
         return Math.sqrt(dr * dr + dg * dg + db * db)
     }
 
-    /** Simpan kartu ke cache lalu buka menu bagikan bawaan Android. */
-    suspend fun share(context: Context, bitmap: Bitmap) {
+    /**
+     * Simpan kartu ke cache lalu buka menu bagikan bawaan Android.
+     * [text] (mis. judul + link lagu) ikut dikirim sebagai teks pendamping gambar.
+     */
+    suspend fun share(
+        context: Context,
+        bitmap: Bitmap,
+        chooserTitle: String = "Bagikan lirik",
+        filePrefix: String = "lirik",
+        text: String? = null
+    ) {
         val uri = withContext(Dispatchers.IO) {
             val dir = File(context.cacheDir, "shared").apply { mkdirs() }
             dir.listFiles()?.forEach { it.delete() }
-            val file = File(dir, "lirik_${System.currentTimeMillis()}.png")
+            val file = File(dir, "${filePrefix}_${System.currentTimeMillis()}.png")
             FileOutputStream(file).use { bitmap.compress(Bitmap.CompressFormat.PNG, 100, it) }
             FileProvider.getUriForFile(context, "${context.packageName}.fileprovider", file)
         }
         val send = Intent(Intent.ACTION_SEND).apply {
             type = "image/png"
             putExtra(Intent.EXTRA_STREAM, uri)
-            clipData = ClipData.newRawUri("Kartu lirik", uri)
+            clipData = ClipData.newRawUri("Kartu", uri)
+            if (text != null) putExtra(Intent.EXTRA_TEXT, text)
             addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
         }
-        context.startActivity(Intent.createChooser(send, "Bagikan lirik"))
+        context.startActivity(Intent.createChooser(send, chooserTitle))
     }
 
-    suspend fun loadCover(context: Context, url: String?): Bitmap? {
+    suspend fun loadCover(context: Context, url: String?, size: Int = 512): Bitmap? {
         if (url.isNullOrBlank()) return null
         return try {
             val request = ImageRequest.Builder(context)
                 .data(url)
                 .allowHardware(false)
-                .size(512)
+                .size(size)
                 .build()
             val result = context.imageLoader.execute(request)
             ((result as? SuccessResult)?.drawable as? BitmapDrawable)?.bitmap
         } catch (e: Exception) {
             null
         }
+    }
+
+    /**
+     * Gambar kartu lagu (tanpa lirik) untuk dibagikan, seperti Spotify: latar warna [color]
+     * (biasanya warna dominan cover), panel gelap di tengah berisi cover besar, judul, artis,
+     * dan nama aplikasi.
+     */
+    suspend fun renderSong(
+        context: Context,
+        cover: Bitmap?,
+        title: String,
+        artist: String,
+        color: Int
+    ): Bitmap = withContext(Dispatchers.Default) { drawSong(context, cover, title, artist, color) }
+
+    private fun drawSong(
+        context: Context,
+        cover: Bitmap?,
+        title: String,
+        artist: String,
+        color: Int
+    ): Bitmap {
+        val bold = font(context, R.font.inter_bold, Typeface.DEFAULT_BOLD)
+        val medium = font(context, R.font.inter_medium, Typeface.DEFAULT)
+
+        val bmp = Bitmap.createBitmap(W, H, Bitmap.Config.ARGB_8888)
+        val canvas = Canvas(bmp)
+        canvas.drawColor(color)
+
+        // Panel di tengah: warna latar digelapkan (minimal sedikit di atas hitam, supaya tetap
+        // terlihat sebagai panel kalau latarnya hitam)
+        val panelColor = Color.rgb(
+            maxOf((Color.red(color) * 0.22f).toInt(), 22),
+            maxOf((Color.green(color) * 0.22f).toInt(), 22),
+            maxOf((Color.blue(color) * 0.22f).toInt(), 22)
+        )
+        val margin = 96f
+        val panel = RectF(margin, 96f, W - margin, H - 96f)
+        canvas.drawRoundRect(panel, 64f, 64f, Paint(Paint.ANTI_ALIAS_FLAG).apply { this.color = panelColor })
+
+        val inner = 48f
+        val contentLeft = panel.left + inner
+        val contentW = panel.width() - 2 * inner
+
+        // Cover persegi (dipotong tengah), selebar isi panel
+        val coverRect = RectF(contentLeft, panel.top + inner, contentLeft + contentW, panel.top + inner + contentW)
+        if (cover != null) {
+            val side = minOf(cover.width, cover.height)
+            val src = Rect(
+                (cover.width - side) / 2,
+                (cover.height - side) / 2,
+                (cover.width + side) / 2,
+                (cover.height + side) / 2
+            )
+            canvas.save()
+            canvas.clipPath(Path().apply { addRoundRect(coverRect, 36f, 36f, Path.Direction.CW) })
+            canvas.drawBitmap(cover, src, coverRect, Paint(Paint.ANTI_ALIAS_FLAG or Paint.FILTER_BITMAP_FLAG))
+            canvas.restore()
+        } else {
+            canvas.drawRoundRect(coverRect, 36f, 36f, Paint(Paint.ANTI_ALIAS_FLAG).apply {
+                this.color = Color.argb(40, 255, 255, 255)
+            })
+        }
+
+        // Judul dan artis di bawah cover (panel gelap, jadi teks selalu putih)
+        val titlePaint = TextPaint(Paint.ANTI_ALIAS_FLAG).apply {
+            this.color = Color.WHITE
+            textSize = 58f
+            typeface = bold
+        }
+        val artistPaint = TextPaint(Paint.ANTI_ALIAS_FLAG).apply {
+            this.color = Color.argb(180, 255, 255, 255)
+            textSize = 44f
+            typeface = medium
+        }
+        val titleBaseline = coverRect.bottom + 84f
+        canvas.drawText(
+            TextUtils.ellipsize(title, titlePaint, contentW, TextUtils.TruncateAt.END).toString(),
+            contentLeft, titleBaseline, titlePaint
+        )
+        canvas.drawText(
+            TextUtils.ellipsize(artist, artistPaint, contentW, TextUtils.TruncateAt.END).toString(),
+            contentLeft, titleBaseline + 58f, artistPaint
+        )
+
+        drawBrand(canvas, context, contentLeft, panel.bottom - inner, Color.WHITE, bold)
+        return bmp
+    }
+
+    /** Logo + nama aplikasi; [bottom] adalah tepi bawah logo. */
+    private fun drawBrand(
+        canvas: Canvas,
+        context: Context,
+        left: Float,
+        bottom: Float,
+        textColor: Int,
+        typeface: Typeface
+    ) {
+        val logoSize = 60f
+        val logoTop = bottom - logoSize
+        val brandPaint = TextPaint(Paint.ANTI_ALIAS_FLAG).apply {
+            this.color = textColor
+            textSize = 40f
+            this.typeface = typeface
+            letterSpacing = 0.04f
+        }
+        var textX = left
+        val logo = runCatching { ContextCompat.getDrawable(context, R.mipmap.ic_launcher) }.getOrNull()
+        if (logo != null) {
+            canvas.save()
+            canvas.clipPath(
+                Path().apply {
+                    addRoundRect(RectF(left, logoTop, left + logoSize, bottom), 15f, 15f, Path.Direction.CW)
+                }
+            )
+            logo.setBounds(left.toInt(), logoTop.toInt(), (left + logoSize).toInt(), bottom.toInt())
+            logo.draw(canvas)
+            canvas.restore()
+            textX = left + logoSize + 20f
+        }
+        canvas.drawText("SonoraMusic", textX, logoTop + logoSize / 2f + 14f, brandPaint)
     }
 
     private fun font(context: Context, id: Int, fallback: Typeface): Typeface =

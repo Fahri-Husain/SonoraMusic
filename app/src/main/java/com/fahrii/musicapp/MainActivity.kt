@@ -1,6 +1,7 @@
 package com.fahrii.musicapp
 
 import android.Manifest
+import android.content.Intent
 import android.content.pm.PackageManager
 import android.content.res.Configuration
 import android.os.Build
@@ -26,6 +27,7 @@ import androidx.lifecycle.viewmodel.compose.viewModel
 import com.fahrii.musicapp.data.ArtistNames
 import com.fahrii.musicapp.data.SettingsRepository
 import com.fahrii.musicapp.ui.AppRoot
+import com.fahrii.musicapp.ui.BottomTab
 import com.fahrii.musicapp.ui.sonoraTypography
 import com.fahrii.musicapp.ui.LibraryViewModel
 import com.fahrii.musicapp.ui.PlayerViewModel
@@ -95,6 +97,10 @@ class MainActivity : ComponentActivity() {
             }
         }
 
+        // Tab tujuan dari shortcut ikon aplikasi. Hanya dibaca saat Activity baru dibuat, bukan saat
+        // dibuat ulang (mis. ganti tema atau rotasi), supaya pengguna tidak dilempar balik ke tab itu.
+        val startTab = if (savedInstanceState == null) tabFromIntent(intent) else null
+
         setContent {
             val themeMode by settings.themeMode.collectAsState()
             val dark = themeMode.resolveDark(isSystemInDarkTheme())
@@ -114,13 +120,27 @@ class MainActivity : ComponentActivity() {
                 val appContext = LocalContext.current.applicationContext
                 val colorResolver = remember(appContext) { AndroidDominantColorResolver(appContext) }
                 CompositionLocalProvider(LocalDominantColorResolver provides colorResolver) {
-                    AppRoot(playerViewModel, libraryViewModel)
+                    AppRoot(playerViewModel, libraryViewModel, startTab)
                 }
                 // Muncul kalau ada rilis baru di GitHub yang lebih baru dari versi terpasang
                 val updateViewModel: UpdateViewModel = viewModel()
                 UpdatePrompt(updateViewModel)
             }
         }
+    }
+
+    private fun tabFromIntent(intent: Intent?): BottomTab? = when (intent?.action) {
+        ACTION_OPEN_SEARCH -> BottomTab.SEARCH
+        ACTION_OPEN_HOME -> BottomTab.HOME
+        ACTION_OPEN_LIBRARY -> BottomTab.COLLECTION
+        else -> null
+    }
+
+    companion object {
+        // Harus sama dengan action di res/xml/shortcuts.xml
+        const val ACTION_OPEN_SEARCH = "com.fahrii.musicapp.action.OPEN_SEARCH"
+        const val ACTION_OPEN_HOME = "com.fahrii.musicapp.action.OPEN_HOME"
+        const val ACTION_OPEN_LIBRARY = "com.fahrii.musicapp.action.OPEN_LIBRARY"
     }
 
     /** Bar status dan navigasi transparan; ikonnya putih di tema gelap, gelap di tema terang. */

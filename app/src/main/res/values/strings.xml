@@ -2,4 +2,7 @@
     <string name="app_name">SonoraMusic</string>
     <string name="widget_name">Sonora Vinyl</string>
     <string name="widget_description">Piringan hitam dengan cover lagu yang sedang diputar</string>
+    <string name="shortcut_search">Search</string>
+    <string name="shortcut_home">Home</string>
+    <string name="shortcut_library">Your Library</string>
 </resources>

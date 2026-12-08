@@ -1,6 +1,5 @@
 package com.fahrii.musicapp.ui
 
-import android.content.Intent
 import androidx.compose.animation.AnimatedContent
 import androidx.compose.animation.Crossfade
 import androidx.compose.animation.EnterTransition
@@ -43,8 +42,10 @@ import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberUpdatedState
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.alpha
@@ -65,7 +66,6 @@ import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.layout.ContentScale
-import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontWeight
@@ -153,7 +153,15 @@ internal fun SquareCardBody(
     onSeekFinish: () -> Unit,
     modifier: Modifier = Modifier
 ) {
-    val context = LocalContext.current
+    // Tombol bagikan membuka sheet kartu lagu (warna latar dari warna dominan cover)
+    var showShareSheet by remember { mutableStateOf(false) }
+    if (showShareSheet) {
+        SongShareSheet(
+            song = song,
+            artist = displayArtist,
+            onDismiss = { showShareSheet = false }
+        )
+    }
     val isCrossfading by CrossfadeState.isCrossfading.collectAsState()
     val isCrossfadePreparing by CrossfadeState.isPreparing.collectAsState()
     val showCrossfadeLabel = isCrossfading || isCrossfadePreparing
@@ -311,21 +319,7 @@ internal fun SquareCardBody(
                             .padding(horizontal = 4.dp, vertical = 1.dp)
                     )
                 }
-                CardIconButton(
-                    onClick = {
-                        val text = buildString {
-                            append(song.title).append(" - ").append(displayArtist)
-                            if (song.url.startsWith("http")) append('\n').append(song.url)
-                        }
-                        val send = Intent(Intent.ACTION_SEND).apply {
-                            type = "text/plain"
-                            putExtra(Intent.EXTRA_TEXT, text)
-                        }
-                        context.startActivity(
-                            Intent.createChooser(send, null).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
-                        )
-                    }
-                ) {
+                CardIconButton(onClick = { showShareSheet = true }) {
                     Icon(AppIcons.Share, "Bagikan", tint = CardInk.copy(alpha = 0.7f), modifier = Modifier.size(22.dp))
                 }
             }

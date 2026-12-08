@@ -100,7 +100,9 @@ private fun tabSlideDirection(from: String?, to: String?): Int = when {
 @Composable
 fun AppRoot(
     playerViewModel: PlayerViewModel,
-    libraryViewModel: LibraryViewModel
+    libraryViewModel: LibraryViewModel,
+    /** Tab yang dibuka saat aplikasi dimulai dari shortcut ikon aplikasi; null = Beranda biasa. */
+    startTab: BottomTab? = null
 ) {
     // Hanya sampul lagu yang diamati di sini, supaya pembungkus ini tidak recompose tiap state pemutar berubah
     val coverUrl by remember(playerViewModel) {
@@ -114,14 +116,15 @@ fun AppRoot(
     }.collectAsState()
 
     AlbumThemeHost(coverUrl = if (albumThemeEnabled) coverUrl else null) {
-        AppRootContent(playerViewModel, libraryViewModel)
+        AppRootContent(playerViewModel, libraryViewModel, startTab)
     }
 }
 
 @Composable
 private fun AppRootContent(
     playerViewModel: PlayerViewModel,
-    libraryViewModel: LibraryViewModel
+    libraryViewModel: LibraryViewModel,
+    startTab: BottomTab?
 ) {
     val navController = rememberNavController()
     val songMenu = remember { SongMenuController() }
@@ -142,6 +145,15 @@ private fun AppRootContent(
     val backStackEntry by navController.currentBackStackEntryAsState()
 
     val route = backStackEntry?.destination?.route
+
+    // Shortcut ikon aplikasi: pindah ke tab tujuan sekali saat mulai. Beranda tidak perlu pindah.
+    LaunchedEffect(startTab) {
+        when (startTab) {
+            BottomTab.SEARCH -> navController.navigateToTab(ROUTE_SEARCH)
+            BottomTab.COLLECTION -> navController.navigateToTab(ROUTE_LIBRARY)
+            BottomTab.HOME, null -> Unit
+        }
+    }
 
     val routeTrail = remember { arrayOfNulls<String>(2) }
     DisposableEffect(navController) {
