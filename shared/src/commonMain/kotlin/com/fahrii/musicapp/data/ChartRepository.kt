@@ -99,6 +99,81 @@ object ChartRepository {
             ?.let { ArtistRef(it.jLong("id"), it.jStr("name")) }
     }
 
+    private class Release(val title: String, val cover: String?, val date: String, val type: String?)
+
+    /**
+     * Diskografi lengkap sebuah artis dari Deezer (berdasarkan ID artis, bukan pencarian nama), lengkap
+     * dengan tahun rilis, jenis (Album/Single/EP/Compilation), dan sampul. Rilisan ulang dengan judul
+     * yang sama (remaster, deluxe) digabung jadi satu, dipakai yang paling awal (rilisan aslinya).
+     * Urutan terbaru dulu, seperti di Spotify. URL-nya kosong: album dibuka lewat judul + artis.
+     * Kosong kalau artisnya tidak ditemukan; melempar exception kalau Deezer gagal diakses.
+     */
+    suspend fun artistDiscography(artistName: String): List<ArtistAlbum> = withContext(Dispatchers.IO) {
+        val artist = findArtist(artistName) ?: return@withContext emptyList()
+        val best = LinkedHashMap<String, Release>()
+        var index = 0
+        while (index < 500) {
+            val page = getData("$BASE/artist/${artist.id}/albums?limit=100&index=$index")
+            page.forEach { album ->
+                val title = album.jStr("title").trim()
+                val key = albumTitleKey(title)
+                if (key.isEmpty()) return@forEach
+                val date = album.jStr("release_date").takeIf { validDate(it) }.orEmpty()
+                val cover = album.jStr("cover_big").ifBlank { album.jStr("cover_xl") }
+                    .ifBlank { album.jStr("cover_medium") }.ifBlank { null }
+                val type = when (album.jStr("record_type").lowercase()) {
+                    "album" -> "Album"
+                    "single" -> "Single"
+                    "ep" -> "EP"
+                    "compile", "compilation" -> "Compilation"
+                    else -> null
+                }
+                val known = best[key]
+                // Tanggal paling awal menang (tanpa tanggal dianggap paling akhir); kalau sama, jenis
+                // yang lebih "besar" (Album) menang
+                val newer = known == null ||
+                    (date.isNotEmpty() && (known.date.isEmpty() || date < known.date)) ||
+                    (date == known.date && typeRank(type) > typeRank(known.type))
+                if (newer) best[key] = Release(title, cover, date, type)
+            }
+            if (page.size < 100) break
+            index += 100
+        }
+        best.values
+            .sortedWith(compareByDescending<Release> { it.date.isNotEmpty() }.thenByDescending { it.date })
+            .map { r ->
+                ArtistAlbum(
+                    title = r.title,
+                    artist = artistName,
+                    coverUrl = r.cover,
+                    url = "",
+                    year = r.date.take(4).ifEmpty { null },
+                    type = r.type
+                )
+            }
+    }
+
+    private fun validDate(d: String): Boolean =
+        d.length >= 4 && d.take(4).all { it.isDigit() } && !d.startsWith("0000")
+
+    private fun typeRank(type: String?): Int = when (type) {
+        "Album" -> 3
+        "EP" -> 2
+        "Single" -> 1
+        else -> 0
+    }
+
+    /**
+     * Judul album tanpa embel-embel edisi, supaya "Definitely Maybe (Remastered)" dan
+     * "Definitely Maybe" dianggap album yang sama.
+     */
+    fun albumTitleKey(title: String): String =
+        title.lowercase()
+            .replace(Regex("""[(\[][^)\]]*[)\]]"""), " ")
+            .replace(Regex("""\s[-–—:]\s.*$"""), " ")
+            .replace(Regex("""\b(deluxe|remaster(?:ed)?|expanded|anniversary|edition|version|bonus|super)\b"""), " ")
+            .replace(Regex("""[^\p{L}\p{N}]+"""), "")
+
     suspend fun relatedArtists(artistId: Long, limit: Int = 5): List<ArtistRef> = withContext(Dispatchers.IO) {
         getData("$BASE/artist/$artistId/related?limit=$limit").mapNotNull { o ->
             val id = o.jLong("id")

@@ -36,5 +36,9 @@ data class ArtistAlbum(
     val title: String,
     val artist: String,
     val coverUrl: String?,
-    val url: String
+    val url: String,
+    /** Tahun rilis album (mis. "1994"); null kalau tidak diketahui. */
+    val year: String? = null,
+    /** Jenis rilisan ("Album", "Single", "EP", "Compilation"); null kalau tidak diketahui. */
+    val type: String? = null
 )

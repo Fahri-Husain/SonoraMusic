@@ -1,10 +1,14 @@
 package com.fahrii.musicapp.data
 
+import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.async
 import kotlinx.coroutines.awaitAll
 import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.withContext
+import kotlinx.coroutines.withTimeoutOrNull
 import org.schabi.newpipe.extractor.NewPipe
 import org.schabi.newpipe.extractor.ServiceList
 import org.schabi.newpipe.extractor.channel.ChannelInfo
@@ -50,6 +54,7 @@ data class AlbumTracks(
 object MusicRepository {
 
     private val albumCache = ConcurrentHashMap<String, AlbumTracks>()
+    private val yearScope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
 
     private const val URL_TTL_MS = 20 * 60 * 1000L
 
@@ -242,61 +247,134 @@ object MusicRepository {
     }
 
     /**
-     * Album-album sebuah artis (pencarian album YouTube Music, disaring menurut nama artis).
-     * Semua halaman hasil pencarian diambil (sampai [maxPages] halaman) dan batasnya longgar,
-     * supaya UI bisa menampilkan sebagian dulu lalu "lihat semua".
+     * Album-album sebuah artis. Daftarnya diambil dari diskografi artis di Deezer (berdasarkan ID artis,
+     * jadi lengkap dan tidak tercampur rilisan artis lain), lengkap dengan tahun dan jenis rilisan.
+     * Pencarian album YouTube Music tetap dijalankan bersamaan hanya untuk mencarikan URL playlist
+     * tiap album supaya bisa dibuka langsung; album tanpa pasangan dibuka lewat judul + artis.
+     * Kalau Deezer tidak punya artisnya atau gagal, dipakai hasil pencarian YouTube Music saja.
      */
     suspend fun searchArtistAlbums(name: String, limit: Int = 100, maxPages: Int = 5): List<ArtistAlbum> =
         withContext(Dispatchers.IO) {
             ensureInit()
 
-            val extractor = ServiceList.YouTube.getSearchExtractor(
-                name,
-                listOf(YoutubeSearchQueryHandlerFactory.MUSIC_ALBUMS),
-                ""
-            )
-            extractor.fetchPage()
-
-            val allItems = extractor.initialPage.items.filterIsInstance<PlaylistInfoItem>().toMutableList()
-            var page = extractor.initialPage.nextPage
-            var guard = 1
-            while (page != null && guard++ < maxPages) {
-                // Halaman lanjutan yang gagal tidak boleh membuang halaman yang sudah didapat
-                val more = try {
-                    extractor.getPage(page)
+            // Dijalankan di scope terpisah karena withContext menunggu semua anaknya, sehingga timeout
+            // di bawah tidak akan berlaku kalau Deezer lambat.
+            val discographyDeferred = yearScope.async {
+                try {
+                    ChartRepository.artistDiscography(name)
+                } catch (e: CancellationException) {
+                    throw e
                 } catch (e: Exception) {
-                    break
+                    emptyList()
                 }
-                allItems += more.items.filterIsInstance<PlaylistInfoItem>()
-                page = more.nextPage
             }
 
-            // Album/single/EP rilisan asli punya ID playlist berawalan "OLAK5uy_"; kumpulan lagu
-            // biasa (playlist buatan pengguna, mix, dsb.) tidak. Kalau tidak ada satu pun yang
-            // cocok (format ID berubah), pakai semua hasil supaya bagian album tidak kosong.
-            val items = allItems.filter { isAlbumPlaylistUrl(it.url) }.ifEmpty { allItems }
-            // Kalau nama artis di hasil tersedia, pakai untuk menyaring album artis lain
-            val hasArtist = items.any { !it.uploaderName.isNullOrBlank() }
-            val own = if (hasArtist) {
-                items.filter { it.uploaderName?.contains(name, ignoreCase = true) == true }
-            } else {
-                items
+            val youtube = try {
+                searchArtistAlbumsYoutube(name, maxPages)
+            } catch (e: CancellationException) {
+                throw e
+            } catch (e: Exception) {
+                emptyList()
             }
 
-            own
-                .map { item ->
-                    ArtistAlbum(
-                        title = item.name,
-                        artist = item.uploaderName?.takeIf { it.isNotBlank() } ?: name,
-                        coverUrl = hdThumbnail(item.thumbnails.lastOrNull()?.url),
-                        url = item.url
-                    )
-                }
-                .distinctBy { it.url }
+            val discography = withTimeoutOrNull(6_000) { discographyDeferred.await() }
+                ?: emptyList<ArtistAlbum>().also { discographyDeferred.cancel() }
+            if (discography.isEmpty()) return@withContext youtube.take(limit)
+
+            val urls = youtube
+                .groupBy { ChartRepository.albumTitleKey(it.title) }
+                .mapValues { (_, list) -> list.first().url }
+            discography
+                .map { it.copy(url = urls[ChartRepository.albumTitleKey(it.title)].orEmpty()) }
                 .take(limit)
         }
 
+    /**
+     * Album-album sebuah artis dari pencarian album YouTube Music, disaring menurut nama artis.
+     * Semua halaman hasil pencarian diambil (sampai [maxPages] halaman). Ini pencarian, bukan daftar
+     * diskografi, jadi bisa tidak lengkap; dipakai untuk URL playlist dan sebagai cadangan.
+     */
+    private suspend fun searchArtistAlbumsYoutube(name: String, maxPages: Int): List<ArtistAlbum> {
+        val extractor = ServiceList.YouTube.getSearchExtractor(
+            name,
+            listOf(YoutubeSearchQueryHandlerFactory.MUSIC_ALBUMS),
+            ""
+        )
+        extractor.fetchPage()
+
+        val allItems = extractor.initialPage.items.filterIsInstance<PlaylistInfoItem>().toMutableList()
+        var page = extractor.initialPage.nextPage
+        var guard = 1
+        while (page != null && guard++ < maxPages) {
+            // Halaman lanjutan yang gagal tidak boleh membuang halaman yang sudah didapat
+            val more = try {
+                extractor.getPage(page)
+            } catch (e: Exception) {
+                break
+            }
+            allItems += more.items.filterIsInstance<PlaylistInfoItem>()
+            page = more.nextPage
+        }
+
+        // Album/single/EP rilisan asli punya ID playlist berawalan "OLAK5uy_"; kumpulan lagu
+        // biasa (playlist buatan pengguna, mix, dsb.) tidak. Kalau tidak ada satu pun yang
+        // cocok (format ID berubah), pakai semua hasil supaya bagian album tidak kosong.
+        val items = allItems.filter { isAlbumPlaylistUrl(it.url) }.ifEmpty { allItems }
+        // Kalau nama artis di hasil tersedia, pakai untuk menyaring album artis lain.
+        // Harus cocok persis dengan salah satu nama artis album (bukan sekadar mengandung nama),
+        // kalau tidak "Oasis" ikut menarik album milik artis lain seperti "Next Oasis".
+        val hasArtist = items.any { !it.uploaderName.isNullOrBlank() }
+        val own = if (hasArtist) {
+            items.filter { isSameArtist(it.uploaderName, name) }
+                // Format nama artis di hasil bisa berubah; kalau tidak ada yang cocok persis,
+                // baru pakai pencocokan longgar supaya bagian album tidak kosong.
+                .ifEmpty {
+                    items.filter { it.uploaderName?.contains(name, ignoreCase = true) == true }
+                }
+        } else {
+            items
+        }
+
+        return own
+            .map { item ->
+                ArtistAlbum(
+                    title = item.name,
+                    artist = item.uploaderName?.takeIf { it.isNotBlank() } ?: name,
+                    coverUrl = hdThumbnail(item.thumbnails.lastOrNull()?.url),
+                    url = item.url
+                )
+            }
+            .distinctBy { it.url }
+    }
+
     private fun isAlbumPlaylistUrl(url: String): Boolean = "list=OLAK5uy_" in url
+
+    private val artistSeparator = Regex(
+        """\s*[•·,;&/]\s*|\s+(?:feat\.?|ft\.?|featuring|and|x)\s+""",
+        RegexOption.IGNORE_CASE
+    )
+
+    private fun normalizeArtist(s: String): String =
+        s.lowercase()
+            .removeSuffix(" - topic")
+            .replace(Regex("""[^\p{L}\p{N}]+"""), " ")
+            .trim()
+
+    /**
+     * Apakah [uploader] (nama artis di hasil pencarian album, bisa berisi beberapa artis atau
+     * format "Album • Artis • Tahun") memuat artis [name] secara utuh. Tidak cukup sekadar
+     * mengandung nama: "Next Oasis" bukan "Oasis".
+     */
+    private fun isSameArtist(uploader: String?, name: String): Boolean {
+        if (uploader.isNullOrBlank()) return false
+        val target = normalizeArtist(name)
+        if (target.isEmpty()) return false
+        if (normalizeArtist(uploader) == target) return true
+        // Nama artis yang sendirinya berisi "&" (mis. "Simon & Garfunkel") dicek per bagian bullet dulu
+        val bulletParts = uploader.split('•', '·')
+        if (bulletParts.any { normalizeArtist(it) == target }) return true
+        return uploader.split(artistSeparator).any { normalizeArtist(it) == target }
+    }
 
     /**
      * Playlist YouTube / YouTube Music dari ID-nya ("list=..." di link) untuk fitur impor playlist.

@@ -1,8 +1,8 @@
 package com.fahrii.musicapp.ui
 
-import androidx.compose.animation.animateContentSize
 import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.FastOutSlowInEasing
+import androidx.compose.animation.core.CubicBezierEasing
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.background
@@ -14,7 +14,6 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
-import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.fillMaxSize
@@ -40,11 +39,13 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.key
 import androidx.compose.runtime.mutableFloatStateOf
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
+import androidx.compose.runtime.withFrameNanos
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.alpha
@@ -53,24 +54,29 @@ import androidx.compose.ui.draw.clipToBounds
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.CompositingStrategy
 import androidx.compose.ui.graphics.ColorFilter
 import androidx.compose.ui.graphics.ColorMatrix
 import androidx.compose.ui.graphics.Shadow
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.layout.Layout
 import androidx.compose.ui.layout.boundsInRoot
 import androidx.compose.ui.layout.onGloballyPositioned
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.layout.layout
-import androidx.compose.ui.layout.onSizeChanged
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.Constraints
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.compose.ui.util.lerp
 import coil.compose.AsyncImage
+import coil.imageLoader
+import coil.request.ImageRequest
 import com.fahrii.musicapp.data.ArtistAlbum
 import com.fahrii.musicapp.data.Song
 import java.util.Locale
@@ -424,14 +430,34 @@ private fun SectionTitle(text: String, topPadding: androidx.compose.ui.unit.Dp =
 private const val ALBUM_PREVIEW_COUNT = 10
 
 /** Durasi animasi buka/tutup album (ms), dipakai juga oleh putaran panah. */
-private const val ALBUM_EXPAND_MS = 340
+private const val ALBUM_EXPAND_MS = 520
+
+/** Porsi awal animasi yang dipakai untuk menggeser waktu mulai tiap baris (0..1). */
+private const val ALBUM_STAGGER_SHARE = 0.4f
+
+/** Maksimal baris yang diberi jeda bertahap; baris di bawahnya ikut baris terakhir ini. */
+private const val ALBUM_STAGGER_MAX_ROWS = 5
+
+private val ALBUM_TILE_WIDTH = 140.dp
+private val ALBUM_TILE_GAP = 14.dp
+private val ALBUM_ROW_GAP = 18.dp
+private val ALBUM_SIDE_PADDING = 20.dp
+
+/** Jarak geser naik tile yang muncul (bukan yang bergerak dari carousel). */
+private val ALBUM_SLIDE = 32.dp
+
+/** Kurva "emphasized": mulai tegas, mendarat halus di akhir. */
+private val AlbumEasing = CubicBezierEasing(0.2f, 0f, 0f, 1f)
 
 /**
- * Carousel 10 album <-> grid semua album, tanpa pernah menampilkan keduanya sekaligus (tidak saling tumpuk)
- * dan tanpa fade (tidak berkedip). Baris pertama grid persis sama posisinya dengan carousel, jadi
- * pergantian konten tidak terlihat; yang dianimasikan hanya tinggi areanya:
- *  - buka: grid langsung tampil, tinggi area membesar (animateContentSize) mengungkap baris-baris bawah;
- *  - tutup: grid tetap tampil sambil tingginya mengecil sampai setinggi carousel, baru diganti carousel.
+ * Carousel 10 album <-> grid semua album sebagai satu morph, bukan pergantian konten.
+ *
+ * Saat tertutup yang tampil carousel biasa ([LazyRow], bisa di-scroll). Begitu dibuka, carousel diganti
+ * [AlbumsMorph] pada frame yang sama TANPA perubahan visual: tile-tilenya ditaruh persis di posisi
+ * carousel (termasuk posisi scroll-nya), lalu satu `progress` (0..1) menggerakkan tiap tile ke posisi
+ * grid-nya sambil tinggi area ikut membesar. Tutup = kebalikannya, lalu kembali ke carousel yang
+ * posisi scroll-nya masih sama. Karena `progress` satu nilai, membalik arah di tengah tetap mulus.
+ * Cover album di-prefetch lebih dulu supaya tile tidak muncul kosong lalu "pop".
  */
 @Composable
 private fun AlbumsSection(
@@ -440,75 +466,133 @@ private fun AlbumsSection(
     onAlbumClick: (ArtistAlbum) -> Unit
 ) {
     var showGrid by remember { mutableStateOf(false) }
-    var collapsing by remember { mutableStateOf(false) }
-    var carouselHeightPx by remember { mutableIntStateOf(0) }
-    var gridHeightPx by remember { mutableIntStateOf(0) }
-    val collapseHeight = remember { Animatable(0f) }
+    var scrollPx by remember { mutableFloatStateOf(0f) }
+    val listState = rememberLazyListState()
+    val progress = remember { Animatable(0f) }
+    val density = LocalDensity.current
+
+    // Muat cover album yang belum terlihat (di luar carousel) ke cache sejak awal
+    val context = LocalContext.current
+    val tileSizePx = with(density) { ALBUM_TILE_WIDTH.roundToPx() }
+    LaunchedEffect(albums) {
+        albums.drop(ALBUM_PREVIEW_COUNT).forEach { album ->
+            val url = album.coverUrl ?: return@forEach
+            context.imageLoader.enqueue(
+                ImageRequest.Builder(context).data(url).size(tileSizePx).build()
+            )
+        }
+    }
 
     LaunchedEffect(showAll) {
         if (showAll) {
-            collapsing = false
-            showGrid = true
+            if (!showGrid) {
+                // Simpan posisi scroll carousel supaya morph mulai dari posisi yang sama persis
+                val stridePx = with(density) { (ALBUM_TILE_WIDTH + ALBUM_TILE_GAP).toPx() }
+                scrollPx = listState.firstVisibleItemIndex * stridePx + listState.firstVisibleItemScrollOffset
+                showGrid = true
+                // Tunggu tile selesai disusun dan diukur dulu; kalau animasi sudah jalan saat frame berat,
+                // beberapa frame awal "terlompati" dan terlihat patah. Selama progress 0 tampilannya
+                // identik dengan carousel, jadi jeda ini tidak terlihat.
+                withFrameNanos { }
+                withFrameNanos { }
+            }
+            progress.animateTo(1f, tween(ALBUM_EXPAND_MS, easing = AlbumEasing))
         } else if (showGrid) {
-            if (carouselHeightPx > 0 && gridHeightPx > carouselHeightPx) {
-                collapsing = true
-                collapseHeight.snapTo(gridHeightPx.toFloat())
-                collapseHeight.animateTo(
-                    carouselHeightPx.toFloat(),
-                    tween(ALBUM_EXPAND_MS, easing = FastOutSlowInEasing)
-                )
-            }
+            progress.animateTo(0f, tween(ALBUM_EXPAND_MS, easing = AlbumEasing))
             showGrid = false
-            collapsing = false
         }
     }
 
-    val sizeModifier = if (collapsing) {
-        // Tinggi dikendalikan manual selama menutup (animateContentSize hanya bereaksi pada perubahan konten)
-        Modifier.layout { measurable, constraints ->
-            val placeable = measurable.measure(constraints)
-            val h = collapseHeight.value.toInt().coerceAtMost(placeable.height)
-            layout(placeable.width, h) { placeable.place(0, 0) }
-        }
+    if (showGrid) {
+        AlbumsMorph(
+            albums = albums,
+            progress = progress,
+            scrollPx = scrollPx,
+            onAlbumClick = onAlbumClick
+        )
     } else {
-        Modifier.animateContentSize(tween(ALBUM_EXPAND_MS, easing = FastOutSlowInEasing))
-    }
-
-    Box(modifier = Modifier.fillMaxWidth().clipToBounds().then(sizeModifier)) {
-        if (showGrid) {
-            BoxWithConstraints(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .onSizeChanged { gridHeightPx = it.height }
-            ) {
-                val tileWidth = 140.dp
-                val gap = 14.dp
-                val sidePadding = 20.dp
-                val columns = (((maxWidth - sidePadding * 2 + gap) / (tileWidth + gap)).toInt()).coerceAtLeast(1)
-                Column(
-                    modifier = Modifier.padding(horizontal = sidePadding),
-                    verticalArrangement = Arrangement.spacedBy(18.dp)
-                ) {
-                    albums.chunked(columns).forEach { rowAlbums ->
-                        Row(horizontalArrangement = Arrangement.spacedBy(gap)) {
-                            rowAlbums.forEach { album ->
-                                AlbumTile(album, onClick = { onAlbumClick(album) })
-                            }
-                        }
-                    }
-                }
+        LazyRow(
+            state = listState,
+            contentPadding = PaddingValues(horizontal = ALBUM_SIDE_PADDING),
+            horizontalArrangement = Arrangement.spacedBy(ALBUM_TILE_GAP)
+        ) {
+            itemsIndexed(
+                albums.take(ALBUM_PREVIEW_COUNT),
+                key = { index, album -> "$index-${album.url}" }
+            ) { _, album ->
+                AlbumTile(album, onClick = { onAlbumClick(album) }, subtitle = albumSubtitle(album))
             }
-        } else {
-            LazyRow(
-                modifier = Modifier.onSizeChanged { carouselHeightPx = it.height },
-                contentPadding = PaddingValues(horizontal = 20.dp),
-                horizontalArrangement = Arrangement.spacedBy(14.dp)
-            ) {
-                itemsIndexed(
-                    albums.take(ALBUM_PREVIEW_COUNT),
-                    key = { index, album -> "$index-${album.url}" }
-                ) { _, album ->
-                    AlbumTile(album, onClick = { onAlbumClick(album) })
+        }
+    }
+}
+
+/**
+ * Semua tile album dalam satu layout. Posisi tile = interpolasi antara posisi carousel dan posisi grid:
+ *  - tile yang terlihat di carousel (termasuk yang nongol separuh di tepi) benar-benar bergerak ke
+ *    tempatnya di grid: turun dulu, baru geser ke samping, jadi tidak menabrak tile lain;
+ *  - tile lain (di luar layar carousel atau album ke-11 dst.) muncul di tempatnya dengan fade + geser
+ *    naik, bertahap per baris.
+ * Tinggi area = interpolasi tinggi satu baris -> tinggi seluruh grid. Posisi dibaca di fase layout,
+ * jadi tidak ada recomposition per frame.
+ */
+@Composable
+private fun AlbumsMorph(
+    albums: List<ArtistAlbum>,
+    progress: Animatable<Float, *>,
+    scrollPx: Float,
+    onAlbumClick: (ArtistAlbum) -> Unit
+) {
+    Layout(
+        content = {
+            albums.forEach { album ->
+                key(album.url) { AlbumTile(album, onClick = { onAlbumClick(album) }, subtitle = albumSubtitle(album)) }
+            }
+        },
+        modifier = Modifier.fillMaxWidth().clipToBounds()
+    ) { measurables, constraints ->
+        val tileW = ALBUM_TILE_WIDTH.roundToPx()
+        val pad = ALBUM_SIDE_PADDING.roundToPx()
+        val gap = ALBUM_TILE_GAP.roundToPx()
+        val rowGap = ALBUM_ROW_GAP.roundToPx()
+        val slide = ALBUM_SLIDE.toPx()
+        val width = constraints.maxWidth
+
+        val placeables = measurables.map { it.measure(Constraints.fixedWidth(tileW)) }
+        val tileH = placeables.maxOfOrNull { it.height } ?: 0
+        val stride = tileW + gap
+        val columns = ((width - pad * 2 + gap) / stride).coerceAtLeast(1)
+        val rows = (placeables.size + columns - 1) / columns
+        val gridH = rows * tileH + (rows - 1).coerceAtLeast(0) * rowGap
+        val height = (tileH + (gridH - tileH) * progress.value).toInt()
+
+        layout(width, height) {
+            val pr = progress.value
+            placeables.forEachIndexed { i, placeable ->
+                val col = i % columns
+                val row = i / columns
+                val gx = (pad + col * stride).toFloat()
+                val gy = (row * (tileH + rowGap)).toFloat()
+
+                // Tiap baris punya jendela waktunya sendiri di dalam progress; makin ke bawah makin telat
+                val k = (row - 1).coerceIn(0, ALBUM_STAGGER_MAX_ROWS - 1)
+                val start = ALBUM_STAGGER_SHARE * k / (ALBUM_STAGGER_MAX_ROWS - 1)
+                val p = ((pr - start) / (1f - ALBUM_STAGGER_SHARE)).coerceIn(0f, 1f)
+
+                // Posisi tile ini di carousel (sesuai posisi scroll saat dibuka)
+                val cx = pad + i * stride - scrollPx
+                val visibleInCarousel = i < ALBUM_PREVIEW_COUNT && cx + tileW > 0f && cx < width
+
+                if (visibleInCarousel) {
+                    // Turun dulu (p), geser ke samping menyusul (p*p)
+                    val x = cx + (gx - cx) * p * p
+                    val y = gy * p
+                    placeable.placeWithLayer(x.toInt(), y.toInt())
+                } else {
+                    placeable.placeWithLayer(gx.toInt(), (gy + (1f - p) * slide).toInt()) {
+                        alpha = p
+                        // Tanpa buffer offscreen; cukup untuk fade gambar dan jauh lebih ringan
+                        compositingStrategy = CompositingStrategy.ModulateAlpha
+                    }
                 }
             }
         }
@@ -627,8 +711,17 @@ private fun PopularSongRow(
     }
 }
 
+/** Baris kedua tile album seperti di Spotify: "1994 • Album"; yang tidak diketahui dilewati. */
+private fun albumSubtitle(album: ArtistAlbum): String =
+    listOfNotNull(album.year, album.type).joinToString(" • ").ifEmpty { "Album" }
+
 @Composable
-internal fun AlbumTile(album: ArtistAlbum, onClick: () -> Unit) {
+internal fun AlbumTile(
+    album: ArtistAlbum,
+    onClick: () -> Unit,
+    /** Teks baris kedua. Standarnya nama artis; halaman artis menggantinya dengan tahun rilis. */
+    subtitle: String = album.artist
+) {
     val shape = RoundedCornerShape(12.dp)
     val palette = LocalSonoraPalette.current
     Column(
@@ -656,7 +749,7 @@ internal fun AlbumTile(album: ArtistAlbum, onClick: () -> Unit) {
             modifier = Modifier.padding(top = 8.dp)
         )
         Text(
-            text = album.artist,
+            text = subtitle,
             fontSize = 12.sp,
             color = palette.textSecondary,
             maxLines = 1,
