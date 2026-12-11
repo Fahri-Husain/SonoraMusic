@@ -39,6 +39,16 @@ fun rememberGlassBackdrop(): GlassBackdrop {
     }
 }
 
+/**
+ * Backdrop tanpa warna latar solid. Layer sumber ikut tergambar di layar, jadi backdrop yang
+ * menggambar warna latar akan menutupi wallpaper di belakang halaman. Dipakai untuk kaca di dalam
+ * halaman (header Beranda saat transisi), supaya halaman tetap tembus ke wallpaper.
+ */
+@Composable
+fun rememberTransparentGlassBackdrop(): GlassBackdrop = rememberLayerBackdrop {
+    drawContent()
+}
+
 /** Tandai halaman sebagai sumber gambar untuk kaca. */
 fun Modifier.glassSource(backdrop: GlassBackdrop): Modifier = layerBackdrop(backdrop)
 

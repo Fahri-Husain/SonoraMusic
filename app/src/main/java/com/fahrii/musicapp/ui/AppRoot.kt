@@ -4,6 +4,7 @@ import android.R.attr.alpha
 import androidx.activity.compose.BackHandler
 import androidx.compose.animation.AnimatedContentTransitionScope
 import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.animation.EnterExitState
 import androidx.compose.animation.EnterTransition
 import androidx.compose.animation.ExitTransition
 import androidx.compose.animation.core.FastOutSlowInEasing
@@ -29,6 +30,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.SideEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.getValue
@@ -47,6 +49,7 @@ import androidx.compose.ui.unit.dp
 import androidx.lifecycle.viewmodel.compose.viewModel
 import androidx.navigation.NavController
 import androidx.navigation.NavGraph.Companion.findStartDestination
+import androidx.navigation.NavBackStackEntry
 import androidx.navigation.NavHostController
 import androidx.navigation.NavType
 import androidx.navigation.compose.NavHost
@@ -179,6 +182,10 @@ private fun AppRootContent(
     }
 
     val backdrop = rememberGlassBackdrop()
+    // Backdrop kedua khusus header di dalam halaman Beranda: sumbernya hanya isi Beranda, jadi kaca
+    // tidak menggambar ulang dirinya sendiri (tidak boleh di dalam layer `backdrop` utama).
+    // Tanpa warna latar solid, supaya Beranda tetap tembus ke wallpaper.
+    val homeBackdrop = rememberTransparentGlassBackdrop()
     val homeListState = rememberLazyListState()
     val scrolled by remember {
         derivedStateOf {
@@ -187,6 +194,19 @@ private fun AppRootContent(
     }
     val headerGlassAlpha by animateFloatAsState(if (scrolled) 1f else 0f, label = "headerGlass")
     var headerHeightPx by remember { mutableIntStateOf(0) }
+
+    // Beranda sedang dalam transisi (masuk/keluar). Dipakai supaya header ikut halaman Beranda selama
+    // transisi dengan halaman detail, bukan melayang di atas halaman detail.
+    var homeInTransition by remember { mutableStateOf(false) }
+
+    // Beranda <-> halaman detail: header ikut halaman Beranda (di bawah halaman detail), jadi tetap
+    // terlihat saat halaman detail di-swipe setengah. Header kaca di atas NavHost hanya dipakai di luar itu.
+    val homeHeaderInPage = homeInTransition && (isDetailRoute(route) || isDetailRoute(routeTrail[0]))
+
+    // Halaman detail yang tertutup halaman detail baru (maju) tidak ikut meluncur ke kanan
+    val isCoveredByPush = remember(navController) {
+        { entry: NavBackStackEntry -> navController.previousBackStackEntry?.id == entry.id }
+    }
 
     val density = LocalDensity.current
     var barHeightPx by remember { mutableIntStateOf(0) }
@@ -241,7 +261,9 @@ private fun AppRootContent(
                 CompositionLocalProvider(
                     LocalBottomInset provides bottomInset,
                     LocalSongMenu provides songMenu,
-                    LocalDownloadedUrls provides downloadedUrls
+                    LocalDownloadedUrls provides downloadedUrls,
+                    LocalIsCoveredByPush provides isCoveredByPush,
+                    LocalCurrentEntryId provides backStackEntry?.id
                 ) {
                     NavHost(
                         navController = navController,
@@ -283,23 +305,57 @@ private fun AppRootContent(
                         }
                     ) {
                         composable(ROUTE_HOME) {
-                            HomeScreen(
-                                viewModel = homeViewModel,
-                                onPlay = { songs, index, source -> playerViewModel.playQueue(songs, index, source) },
-                                onOpenAlbum = ::openAlbum,
-                                onGenreClick = ::openGenre,
-                                onArtistClick = { name -> navController.navigate("artist/${Uri.encode(name)}") },
-                                listState = homeListState,
-                                onPickClick = { navController.navigate("pick/$it") },
-                                onSeeAllForYou = { navController.navigate(ROUTE_FOR_YOU) },
-                                onSeeAllNewReleases = { navController.navigate(ROUTE_NEW_RELEASES) },
-                                onSeeAllTrending = { navController.navigate(ROUTE_TRENDING) },
-                                currentSongUrl = playerState.currentSong?.url,
-                                isPlaying = playerState.isPlaying,
-                                onTogglePlay = playerViewModel::togglePlayPause,
-                                topInset = with(density) { headerHeightPx.toDp() },
-                                onPullRefresh = playerViewModel::recoverFromError
-                            )
+                            val transitioning = transition.currentState != EnterExitState.Visible ||
+                                transition.targetState != EnterExitState.Visible
+                            SideEffect { homeInTransition = transitioning }
+                            DisposableEffect(Unit) { onDispose { homeInTransition = false } }
+
+                            Box(Modifier.fillMaxSize()) {
+                                Box(
+                                    Modifier.fillMaxSize().then(
+                                        if (homeHeaderInPage) Modifier.glassSource(homeBackdrop) else Modifier
+                                    )
+                                ) {
+                                    HomeScreen(
+                                        viewModel = homeViewModel,
+                                        onPlay = { songs, index, source -> playerViewModel.playQueue(songs, index, source) },
+                                        onOpenAlbum = ::openAlbum,
+                                        onGenreClick = ::openGenre,
+                                        onArtistClick = { name -> navController.navigate("artist/${Uri.encode(name)}") },
+                                        listState = homeListState,
+                                        onPickClick = { navController.navigate("pick/$it") },
+                                        onSeeAllForYou = { navController.navigate(ROUTE_FOR_YOU) },
+                                        onSeeAllNewReleases = { navController.navigate(ROUTE_NEW_RELEASES) },
+                                        onSeeAllTrending = { navController.navigate(ROUTE_TRENDING) },
+                                        currentSongUrl = playerState.currentSong?.url,
+                                        isPlaying = playerState.isPlaying,
+                                        onTogglePlay = playerViewModel::togglePlayPause,
+                                        topInset = with(density) { headerHeightPx.toDp() },
+                                        onPullRefresh = playerViewModel::recoverFromError
+                                    )
+                                }
+
+                                // Header versi halaman: ikut membesar/mengecil bersama Beranda saat kembali dari
+                                // halaman detail. Kacanya memakai homeBackdrop, bukan backdrop utama.
+                                if (homeHeaderInPage) {
+                                    Box(modifier = Modifier.align(Alignment.TopCenter).fillMaxWidth()) {
+                                        Box(
+                                            modifier = Modifier
+                                                .matchParentSize()
+                                                .graphicsLayer { alpha = headerGlassAlpha }
+                                                .glass(
+                                                    homeBackdrop,
+                                                    RoundedCornerShape(bottomStart = 28.dp, bottomEnd = 28.dp)
+                                                )
+                                        )
+                                        HomeHeader(
+                                            onHistoryClick = {},
+                                            onSettingsClick = { navController.navigate(ROUTE_SETTINGS) },
+                                            modifier = Modifier.statusBarsPadding()
+                                        )
+                                    }
+                                }
+                            }
                         }
 
                         composable(ROUTE_SEARCH) {
@@ -737,7 +793,7 @@ private fun AppRootContent(
                 }
 
                 AnimatedVisibility(
-                    visible = route == ROUTE_HOME,
+                    visible = route == ROUTE_HOME && !homeHeaderInPage,
                     modifier = Modifier.align(Alignment.TopCenter),
                     enter = if (routeTrail[0] == ROUTE_LIBRARY) {
                         slideInHorizontally(tween(TAB_SLIDE_MS, easing = FastOutSlowInEasing)) { -it }
