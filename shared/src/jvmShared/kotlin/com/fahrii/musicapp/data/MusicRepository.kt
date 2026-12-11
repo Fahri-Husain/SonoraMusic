@@ -241,8 +241,12 @@ object MusicRepository {
         return own.ifEmpty { all }.take(limit)
     }
 
-    /** Album-album sebuah artis (pencarian album YouTube Music, disaring menurut nama artis). */
-    suspend fun searchArtistAlbums(name: String, limit: Int = 12): List<ArtistAlbum> =
+    /**
+     * Album-album sebuah artis (pencarian album YouTube Music, disaring menurut nama artis).
+     * Semua halaman hasil pencarian diambil (sampai [maxPages] halaman) dan batasnya longgar,
+     * supaya UI bisa menampilkan sebagian dulu lalu "lihat semua".
+     */
+    suspend fun searchArtistAlbums(name: String, limit: Int = 100, maxPages: Int = 5): List<ArtistAlbum> =
         withContext(Dispatchers.IO) {
             ensureInit()
 
@@ -253,7 +257,20 @@ object MusicRepository {
             )
             extractor.fetchPage()
 
-            val allItems = extractor.initialPage.items.filterIsInstance<PlaylistInfoItem>()
+            val allItems = extractor.initialPage.items.filterIsInstance<PlaylistInfoItem>().toMutableList()
+            var page = extractor.initialPage.nextPage
+            var guard = 1
+            while (page != null && guard++ < maxPages) {
+                // Halaman lanjutan yang gagal tidak boleh membuang halaman yang sudah didapat
+                val more = try {
+                    extractor.getPage(page)
+                } catch (e: Exception) {
+                    break
+                }
+                allItems += more.items.filterIsInstance<PlaylistInfoItem>()
+                page = more.nextPage
+            }
+
             // Album/single/EP rilisan asli punya ID playlist berawalan "OLAK5uy_"; kumpulan lagu
             // biasa (playlist buatan pengguna, mix, dsb.) tidak. Kalau tidak ada satu pun yang
             // cocok (format ID berubah), pakai semua hasil supaya bagian album tidak kosong.
@@ -275,7 +292,7 @@ object MusicRepository {
                         url = item.url
                     )
                 }
-                .distinctBy { it.title.lowercase() }
+                .distinctBy { it.url }
                 .take(limit)
         }
 

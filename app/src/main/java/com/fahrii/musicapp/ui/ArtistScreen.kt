@@ -1,5 +1,8 @@
 package com.fahrii.musicapp.ui
 
+import androidx.compose.animation.animateContentSize
+import androidx.compose.animation.core.Animatable
+import androidx.compose.animation.core.FastOutSlowInEasing
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.background
@@ -11,6 +14,7 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.fillMaxSize
@@ -33,9 +37,11 @@ import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableFloatStateOf
+import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
@@ -43,6 +49,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.clipToBounds
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
@@ -55,6 +62,8 @@ import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.layout.boundsInRoot
 import androidx.compose.ui.layout.onGloballyPositioned
 import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.layout.layout
+import androidx.compose.ui.layout.onSizeChanged
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
@@ -96,6 +105,7 @@ fun ArtistScreen(
     // Backdrop lokal: hanya daftar/hero yang jadi sumber blur, bar kaca ada di luarnya
     val backdrop = rememberGlassBackdrop()
     var bioExpanded by remember { mutableStateOf(false) }
+    var albumsExpanded by remember { mutableStateOf(false) }
 
     var titleBottom by remember { mutableFloatStateOf(Float.MAX_VALUE) }
     val statusBarBottom = WindowInsets.statusBars.getTop(LocalDensity.current).toFloat()
@@ -150,21 +160,25 @@ fun ArtistScreen(
                 }
             }
 
-            // Album, muncul setelah daftar lagu
+            // Album, muncul setelah daftar lagu. Awalnya 10 saja; panah di judul membuka semuanya.
             if (state.albums.isNotEmpty() || state.albumsLoading) {
-                item { SectionTitle("Albums", topPadding = 28.dp) }
+                val canExpand = state.albums.size > ALBUM_PREVIEW_COUNT
                 item {
-                    if (state.albums.isEmpty()) {
-                        LoadingRow("Memuat album…")
-                    } else {
-                        LazyRow(
-                            contentPadding = PaddingValues(horizontal = 20.dp),
-                            horizontalArrangement = Arrangement.spacedBy(14.dp)
-                        ) {
-                            itemsIndexed(state.albums, key = { index, album -> "$index-${album.url}" }) { _, album ->
-                                AlbumTile(album, onClick = { onAlbumClick(album) })
-                            }
-                        }
+                    AlbumsHeader(
+                        expandable = canExpand,
+                        expanded = albumsExpanded,
+                        onToggle = { albumsExpanded = !albumsExpanded }
+                    )
+                }
+                if (state.albums.isEmpty()) {
+                    item { LoadingRow("Memuat album…") }
+                } else {
+                    item {
+                        AlbumsSection(
+                            albums = state.albums,
+                            showAll = albumsExpanded && canExpand,
+                            onAlbumClick = onAlbumClick
+                        )
                     }
                 }
             }
@@ -404,6 +418,136 @@ private fun SectionTitle(text: String, topPadding: androidx.compose.ui.unit.Dp =
         fontWeight = FontWeight.Bold,
         modifier = Modifier.padding(start = 20.dp, end = 20.dp, top = topPadding, bottom = 10.dp)
     )
+}
+
+/** Jumlah album yang tampil sebelum panah "lihat semua" dibuka. */
+private const val ALBUM_PREVIEW_COUNT = 10
+
+/** Durasi animasi buka/tutup album (ms), dipakai juga oleh putaran panah. */
+private const val ALBUM_EXPAND_MS = 340
+
+/**
+ * Carousel 10 album <-> grid semua album, tanpa pernah menampilkan keduanya sekaligus (tidak saling tumpuk)
+ * dan tanpa fade (tidak berkedip). Baris pertama grid persis sama posisinya dengan carousel, jadi
+ * pergantian konten tidak terlihat; yang dianimasikan hanya tinggi areanya:
+ *  - buka: grid langsung tampil, tinggi area membesar (animateContentSize) mengungkap baris-baris bawah;
+ *  - tutup: grid tetap tampil sambil tingginya mengecil sampai setinggi carousel, baru diganti carousel.
+ */
+@Composable
+private fun AlbumsSection(
+    albums: List<ArtistAlbum>,
+    showAll: Boolean,
+    onAlbumClick: (ArtistAlbum) -> Unit
+) {
+    var showGrid by remember { mutableStateOf(false) }
+    var collapsing by remember { mutableStateOf(false) }
+    var carouselHeightPx by remember { mutableIntStateOf(0) }
+    var gridHeightPx by remember { mutableIntStateOf(0) }
+    val collapseHeight = remember { Animatable(0f) }
+
+    LaunchedEffect(showAll) {
+        if (showAll) {
+            collapsing = false
+            showGrid = true
+        } else if (showGrid) {
+            if (carouselHeightPx > 0 && gridHeightPx > carouselHeightPx) {
+                collapsing = true
+                collapseHeight.snapTo(gridHeightPx.toFloat())
+                collapseHeight.animateTo(
+                    carouselHeightPx.toFloat(),
+                    tween(ALBUM_EXPAND_MS, easing = FastOutSlowInEasing)
+                )
+            }
+            showGrid = false
+            collapsing = false
+        }
+    }
+
+    val sizeModifier = if (collapsing) {
+        // Tinggi dikendalikan manual selama menutup (animateContentSize hanya bereaksi pada perubahan konten)
+        Modifier.layout { measurable, constraints ->
+            val placeable = measurable.measure(constraints)
+            val h = collapseHeight.value.toInt().coerceAtMost(placeable.height)
+            layout(placeable.width, h) { placeable.place(0, 0) }
+        }
+    } else {
+        Modifier.animateContentSize(tween(ALBUM_EXPAND_MS, easing = FastOutSlowInEasing))
+    }
+
+    Box(modifier = Modifier.fillMaxWidth().clipToBounds().then(sizeModifier)) {
+        if (showGrid) {
+            BoxWithConstraints(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .onSizeChanged { gridHeightPx = it.height }
+            ) {
+                val tileWidth = 140.dp
+                val gap = 14.dp
+                val sidePadding = 20.dp
+                val columns = (((maxWidth - sidePadding * 2 + gap) / (tileWidth + gap)).toInt()).coerceAtLeast(1)
+                Column(
+                    modifier = Modifier.padding(horizontal = sidePadding),
+                    verticalArrangement = Arrangement.spacedBy(18.dp)
+                ) {
+                    albums.chunked(columns).forEach { rowAlbums ->
+                        Row(horizontalArrangement = Arrangement.spacedBy(gap)) {
+                            rowAlbums.forEach { album ->
+                                AlbumTile(album, onClick = { onAlbumClick(album) })
+                            }
+                        }
+                    }
+                }
+            }
+        } else {
+            LazyRow(
+                modifier = Modifier.onSizeChanged { carouselHeightPx = it.height },
+                contentPadding = PaddingValues(horizontal = 20.dp),
+                horizontalArrangement = Arrangement.spacedBy(14.dp)
+            ) {
+                itemsIndexed(
+                    albums.take(ALBUM_PREVIEW_COUNT),
+                    key = { index, album -> "$index-${album.url}" }
+                ) { _, album ->
+                    AlbumTile(album, onClick = { onAlbumClick(album) })
+                }
+            }
+        }
+    }
+}
+
+/** Judul "Albums" + panah di kanan (hanya kalau album lebih dari [ALBUM_PREVIEW_COUNT]) untuk buka/tutup semua. */
+@Composable
+private fun AlbumsHeader(expandable: Boolean, expanded: Boolean, onToggle: () -> Unit) {
+    val arrowRotation by animateFloatAsState(
+        targetValue = if (expanded) 90f else 0f,
+        animationSpec = tween(ALBUM_EXPAND_MS, easing = FastOutSlowInEasing),
+        label = "albumsArrow"
+    )
+    Row(
+        modifier = Modifier
+            .fillMaxWidth()
+            .padding(top = 28.dp),
+        verticalAlignment = Alignment.CenterVertically
+    ) {
+        Text(
+            text = "Albums",
+            fontFamily = outfitFamily(),
+            fontSize = 20.sp,
+            fontWeight = FontWeight.Bold,
+            modifier = Modifier
+                .weight(1f)
+                .padding(start = 20.dp, end = 8.dp, bottom = 10.dp)
+        )
+        if (expandable) {
+            IconButton(onClick = onToggle, modifier = Modifier.padding(end = 8.dp, bottom = 4.dp)) {
+                Icon(
+                    imageVector = AppIcons.ChevronRight,
+                    contentDescription = if (expanded) "Tutup semua album" else "Lihat semua album",
+                    modifier = Modifier.graphicsLayer { rotationZ = arrowRotation }
+                )
+            }
+        }
+    }
 }
 
 @Composable
