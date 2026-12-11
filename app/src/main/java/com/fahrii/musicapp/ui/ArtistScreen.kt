@@ -44,6 +44,7 @@ import androidx.compose.runtime.mutableFloatStateOf
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.runtime.withFrameNanos
 import androidx.compose.ui.Alignment
@@ -111,7 +112,7 @@ fun ArtistScreen(
     // Backdrop lokal: hanya daftar/hero yang jadi sumber blur, bar kaca ada di luarnya
     val backdrop = rememberGlassBackdrop()
     var bioExpanded by remember { mutableStateOf(false) }
-    var albumsExpanded by remember { mutableStateOf(false) }
+    var albumsExpanded by rememberSaveable { mutableStateOf(false) }
 
     var titleBottom by remember { mutableFloatStateOf(Float.MAX_VALUE) }
     val statusBarBottom = WindowInsets.statusBars.getTop(LocalDensity.current).toFloat()
@@ -465,10 +466,12 @@ private fun AlbumsSection(
     showAll: Boolean,
     onAlbumClick: (ArtistAlbum) -> Unit
 ) {
-    var showGrid by remember { mutableStateOf(false) }
+    // Kalau halaman dibuka lagi (mis. back dari album) saat grid sudah terbuka, langsung mulai
+    // dari grid tanpa animasi; kalau tidak, state ini hilang dan tampilan balik ke carousel.
+    var showGrid by remember { mutableStateOf(showAll) }
     var scrollPx by remember { mutableFloatStateOf(0f) }
     val listState = rememberLazyListState()
-    val progress = remember { Animatable(0f) }
+    val progress = remember { Animatable(if (showAll) 1f else 0f) }
     val density = LocalDensity.current
 
     // Muat cover album yang belum terlihat (di luar carousel) ke cache sejak awal

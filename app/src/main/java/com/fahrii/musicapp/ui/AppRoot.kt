@@ -90,6 +90,10 @@ private const val ROUTE_EQUALIZER = "equalizer"
 /** Lama geser Beranda <-> Koleksi (ms). */
 internal const val TAB_SLIDE_MS = 350
 
+/** Halaman detail = bukan tab utama; kembali dari halaman ini memakai animasi ala Telegram. */
+private fun isDetailRoute(route: String?): Boolean =
+    route != null && route != ROUTE_HOME && route != ROUTE_SEARCH && route != ROUTE_LIBRARY
+
 /** +1: pindah ke tab di kanan (Beranda -> Koleksi), -1: ke tab di kiri (Koleksi -> Beranda), 0: bukan keduanya. */
 private fun tabSlideDirection(from: String?, to: String?): Int = when {
     from == ROUTE_HOME && to == ROUTE_LIBRARY -> 1
@@ -225,7 +229,14 @@ private fun AppRootContent(
                 Box(modifier = Modifier.fillMaxSize().glassSource(backdrop)) {
 
                 // Wallpaper kustom hanya untuk Beranda dan Koleksi
-                WallpaperLayer(visible = route == ROUTE_HOME || route == ROUTE_LIBRARY)
+                // Di halaman detail, ikuti halaman di bawahnya: saat geser kembali ke Beranda/Koleksi,
+                // wallpaper sudah ada di belakang (bukan baru muncul setelah geseran selesai).
+                val wallpaperRoute = if (isDetailRoute(route)) {
+                    navController.previousBackStackEntry?.destination?.route
+                } else {
+                    route
+                }
+                WallpaperLayer(visible = wallpaperRoute == ROUTE_HOME || wallpaperRoute == ROUTE_LIBRARY)
 
                 CompositionLocalProvider(
                     LocalBottomInset provides bottomInset,
@@ -255,6 +266,7 @@ private fun AppRootContent(
                         popEnterTransition = {
                             val dir = tabSlideDirection(initialState.destination.route, targetState.destination.route)
                             when {
+                                isDetailRoute(initialState.destination.route) -> backSwipeEnter()
                                 dir > 0 -> slideIntoContainer(AnimatedContentTransitionScope.SlideDirection.Left, tween(TAB_SLIDE_MS, easing = FastOutSlowInEasing))
                                 dir < 0 -> slideIntoContainer(AnimatedContentTransitionScope.SlideDirection.Right, tween(TAB_SLIDE_MS, easing = FastOutSlowInEasing))
                                 else -> fadeIn(tween(300))
@@ -263,6 +275,7 @@ private fun AppRootContent(
                         popExitTransition = {
                             val dir = tabSlideDirection(initialState.destination.route, targetState.destination.route)
                             when {
+                                isDetailRoute(initialState.destination.route) -> backSwipeExit()
                                 dir > 0 -> slideOutOfContainer(AnimatedContentTransitionScope.SlideDirection.Left, tween(TAB_SLIDE_MS, easing = FastOutSlowInEasing))
                                 dir < 0 -> slideOutOfContainer(AnimatedContentTransitionScope.SlideDirection.Right, tween(TAB_SLIDE_MS, easing = FastOutSlowInEasing))
                                 else -> fadeOut(tween(300))
@@ -336,7 +349,7 @@ private fun AppRootContent(
                             }
                         }
 
-                        composable(ROUTE_REPLAY) {
+                        detailComposable(ROUTE_REPLAY) {
                             val replayStats by libraryViewModel.replayStats.collectAsState()
                             val artistImages by libraryViewModel.artistImages.collectAsState()
                             val songAlbums by libraryViewModel.songAlbums.collectAsState()
@@ -355,7 +368,7 @@ private fun AppRootContent(
                             )
                         }
 
-                        composable(
+                        detailComposable(
                             route = ROUTE_ARTIST,
                             arguments = listOf(navArgument("name") { type = NavType.StringType })
                         ) { entry ->
@@ -374,7 +387,7 @@ private fun AppRootContent(
                             )
                         }
 
-                        composable(
+                        detailComposable(
                             route = ROUTE_ALBUM,
                             arguments = listOf(
                                 navArgument("title") { type = NavType.StringType; defaultValue = "" },
@@ -403,7 +416,7 @@ private fun AppRootContent(
                             )
                         }
 
-                        composable(
+                        detailComposable(
                             route = ROUTE_GENRE,
                             arguments = listOf(
                                 navArgument("name") { type = NavType.StringType; defaultValue = "" },
@@ -431,7 +444,7 @@ private fun AppRootContent(
                             )
                         }
 
-                        composable(ROUTE_GENRE_SONGS) {
+                        detailComposable(ROUTE_GENRE_SONGS) {
                             val genreEntry = remember(it) {
                                 runCatching { navController.getBackStackEntry(ROUTE_GENRE) }.getOrNull()
                             }
@@ -457,7 +470,7 @@ private fun AppRootContent(
                             }
                         }
 
-                        composable(ROUTE_NEW_RELEASES) {
+                        detailComposable(ROUTE_NEW_RELEASES) {
                             val homeState by homeViewModel.state.collectAsState()
                             LaunchedEffect(homeState.newReleases.size) { homeViewModel.loadNewReleaseDurations() }
                             PickDetailScreen(
@@ -485,7 +498,7 @@ private fun AppRootContent(
                             )
                         }
 
-                        composable(ROUTE_FOR_YOU) {
+                        detailComposable(ROUTE_FOR_YOU) {
                             val homeState by homeViewModel.state.collectAsState()
                             PickDetailScreen(
                                 pick = QuickPick(
@@ -501,7 +514,7 @@ private fun AppRootContent(
                             )
                         }
 
-                        composable(ROUTE_TRENDING) {
+                        detailComposable(ROUTE_TRENDING) {
                             val homeState by homeViewModel.state.collectAsState()
                             PickDetailScreen(
                                 pick = QuickPick(
@@ -517,7 +530,7 @@ private fun AppRootContent(
                             )
                         }
 
-                        composable(ROUTE_MOST_PLAYED) {
+                        detailComposable(ROUTE_MOST_PLAYED) {
                             Box(Modifier.fillMaxSize().statusBarsPadding()) {
                                 CollectionListScreen(
                                     title = "Paling Sering Diputar",
@@ -532,7 +545,7 @@ private fun AppRootContent(
                             }
                         }
 
-                        composable(ROUTE_SETTINGS) {
+                        detailComposable(ROUTE_SETTINGS) {
                             val settingsViewModel: SettingsViewModel = viewModel()
                             val crossfadeEnabled by settingsViewModel.crossfadeEnabled.collectAsState()
                             val crossfadeSeconds by settingsViewModel.crossfadeSeconds.collectAsState()
@@ -612,7 +625,7 @@ private fun AppRootContent(
                             }
                         }
 
-                        composable(ROUTE_EQUALIZER) {
+                        detailComposable(ROUTE_EQUALIZER) {
                             val settingsViewModel: SettingsViewModel = viewModel()
                             val equalizer by settingsViewModel.equalizer.collectAsState()
                             Box(Modifier.fillMaxSize()) {
@@ -628,7 +641,7 @@ private fun AppRootContent(
                             }
                         }
 
-                        composable(ROUTE_LIKED) {
+                        detailComposable(ROUTE_LIKED) {
                             Box(Modifier.fillMaxSize().statusBarsPadding()) {
                                 CollectionListScreen(
                                     title = "Favorit",
@@ -641,7 +654,7 @@ private fun AppRootContent(
                             }
                         }
 
-                        composable(ROUTE_DOWNLOADS) {
+                        detailComposable(ROUTE_DOWNLOADS) {
                             val downloadedSongs by libraryViewModel.downloadedSongs.collectAsState()
                             Box(Modifier.fillMaxSize().statusBarsPadding()) {
                                 CollectionListScreen(
@@ -655,7 +668,7 @@ private fun AppRootContent(
                             }
                         }
 
-                        composable(
+                        detailComposable(
                             route = ROUTE_PLAYLIST,
                             arguments = listOf(navArgument("id") { type = NavType.StringType })
                         ) { entry ->
@@ -699,7 +712,7 @@ private fun AppRootContent(
                             }
                         }
 
-                        composable(
+                        detailComposable(
                             route = ROUTE_PICK,
                             arguments = listOf(navArgument("index") { type = NavType.IntType })
                         ) { entry ->
