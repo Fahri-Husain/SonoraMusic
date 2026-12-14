@@ -1,11 +1,19 @@
 package com.fahrii.musicapp.ui
 
+import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.animation.core.tween
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.fadeOut
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.PaddingValues
+import androidx.compose.foundation.layout.calculateEndPadding
+import androidx.compose.foundation.layout.calculateStartPadding
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.wrapContentHeight
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
@@ -17,14 +25,17 @@ import androidx.compose.runtime.withFrameNanos
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.geometry.Rect
 import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.Path
+import androidx.compose.ui.graphics.PathOperation
 import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.graphics.drawscope.DrawScope
+import androidx.compose.ui.graphics.drawscope.rotate
 import androidx.compose.ui.graphics.drawscope.translate
 import androidx.compose.ui.layout.ContentScale
-import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.platform.LocalLayoutDirection
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.ViewModel
@@ -55,23 +66,26 @@ import kotlin.random.Random
  * Dekorasi musiman (salju, daun, dll.) yang diatur dari file seasonal.json di GitHub.
  * Ganti isi file itu untuk menyalakan/mematikan atau mengganti tema TANPA update aplikasi.
  */
+enum class SeasonalTheme { SNOW, AUTUMN, SUMMER, EID, LUNAR }
+
 data class SeasonalConfig(
     val enabled: Boolean = false,
+    val theme: SeasonalTheme = SeasonalTheme.SNOW,
     val from: LocalDate? = null,
     val to: LocalDate? = null,
     val particleCount: Int = 45,
     val particleSpeed: Float = 1f,
     /** Kosong = kristal salju digambar sendiri. Isi URL PNG untuk tema lain (daun, bunga, dll.). */
     val particleImageUrl: String? = null,
-    val particleColor: Color = Color.White,
+    val particleColor: Color? = null,
     /** Tumpukan di atas mini player (selebar bar, ujungnya menipis). */
     val pileEnabled: Boolean = true,
     val pileImageUrl: String? = null,
-    val pileColor: Color = Color(0xFFE8F7FF),
+    val pileColor: Color? = null,
     /** Tumpukan di bawah navbar, ujung ke ujung layar. */
     val bottomEnabled: Boolean = true,
     val bottomImageUrl: String? = null,
-    val bottomBackColor: Color = Color(0xFFBFE6F7)
+    val bottomBackColor: Color? = null
 ) {
     fun isActive(today: LocalDate = LocalDate.now()): Boolean {
         if (!enabled) return false
@@ -107,24 +121,31 @@ object SeasonalRepository {
         val pile = o.optJSONObject("pile")
         SeasonalConfig(
             enabled = o.optBoolean("enabled", false),
+            theme = when (o.optString("theme").trim().lowercase()) {
+                "gugur" -> SeasonalTheme.AUTUMN
+                "panas" -> SeasonalTheme.SUMMER
+                "lebaran" -> SeasonalTheme.EID
+                "imlek" -> SeasonalTheme.LUNAR
+                else -> SeasonalTheme.SNOW
+            },
             from = o.optString("from").takeIf { it.isNotBlank() }?.let(LocalDate::parse),
             to = o.optString("to").takeIf { it.isNotBlank() }?.let(LocalDate::parse),
             particleCount = (p?.optInt("count", 45) ?: 45).coerceIn(0, 120),
             particleSpeed = (p?.optDouble("speed", 1.0) ?: 1.0).toFloat().coerceIn(0.2f, 3f),
             particleImageUrl = p?.optString("imageUrl")?.takeIf { it.isNotBlank() },
-            particleColor = parseColor(p?.optString("color"), Color.White),
+            particleColor = parseColor(p?.optString("color")),
             pileEnabled = pile?.optBoolean("enabled", true) ?: true,
             pileImageUrl = pile?.optString("imageUrl")?.takeIf { it.isNotBlank() },
-            pileColor = parseColor(pile?.optString("color"), Color(0xFFE8F7FF)),
+            pileColor = parseColor(pile?.optString("color")),
             bottomEnabled = pile?.optBoolean("bottomEnabled", true) ?: true,
             bottomImageUrl = pile?.optString("bottomImageUrl")?.takeIf { it.isNotBlank() },
-            bottomBackColor = parseColor(pile?.optString("bottomBackColor"), Color(0xFFBFE6F7))
+            bottomBackColor = parseColor(pile?.optString("bottomBackColor"))
         )
     }.getOrNull()
 
-    private fun parseColor(hex: String?, fallback: Color): Color =
-        if (hex.isNullOrBlank()) fallback
-        else runCatching { Color(android.graphics.Color.parseColor(hex)) }.getOrDefault(fallback)
+    private fun parseColor(hex: String?): Color? =
+        if (hex.isNullOrBlank()) null
+        else runCatching { Color(android.graphics.Color.parseColor(hex)) }.getOrNull()
 }
 
 class SeasonalViewModel : ViewModel() {
@@ -138,13 +159,13 @@ class SeasonalViewModel : ViewModel() {
 
 /**
  * Pasang di dalam Box layar penuh (AppRoot), setelah bottom bar.
- * [barHeightPx] = tinggi bottom bar; tumpukan atas diletakkan di tepi atasnya.
+ * Partikel jatuh diatur [showParticles], salju di bawah navbar diatur [showPile].
+ * Salju di atas mini player digambar oleh [SeasonalMiniCap].
  */
 @Composable
 fun SeasonalDecor(
+    showParticles: Boolean,
     showPile: Boolean,
-    hasMiniPlayer: Boolean = true,
-    barHeightPx: Int,
     modifier: Modifier = Modifier,
     viewModel: SeasonalViewModel = viewModel()
 ) {
@@ -152,34 +173,48 @@ fun SeasonalDecor(
     val c = config ?: return
     if (!c.isActive()) return
 
-    val barHeight = with(LocalDensity.current) { barHeightPx.toDp() }
     Box(modifier.fillMaxSize()) {
-        if (c.particleCount > 0) FallingParticles(c)
-        if (showPile && hasMiniPlayer && c.pileEnabled) {
-            // Salju di tepi atas kaca MiniPlayer (margin kaca 12dp). Kaca mulai 6dp di bawah tepi atas bar.
-            SnowCap(
-                imageUrl = c.pileImageUrl,
-                color = c.pileColor,
-                modifier = Modifier
-                    .align(Alignment.BottomCenter)
-                    .padding(
-                        start = 12.dp - CapMargin,
-                        end = 12.dp - CapMargin,
-                        bottom = (barHeight - 6.dp + CapCardTop - CapHeight).coerceAtLeast(0.dp)
-                    )
-            )
+        AnimatedVisibility(
+            visible = showParticles && c.particleCount > 0,
+            enter = fadeIn(tween(250)),
+            exit = fadeOut(tween(250))
+        ) {
+            FallingParticles(c)
         }
-        if (showPile && c.bottomEnabled) {
-            // Ujung ke ujung layar, di bawah navbar
-            SnowPile(
-                imageUrl = c.bottomImageUrl,
-                color = c.pileColor,
-                backColor = c.bottomBackColor,
-                height = 22.dp,
-                modifier = Modifier.align(Alignment.BottomCenter)
-            )
+        AnimatedVisibility(
+            visible = showPile && c.bottomEnabled,
+            modifier = Modifier.align(Alignment.BottomCenter),
+            enter = fadeIn(tween(200)),
+            exit = fadeOut(tween(150))
+        ) {
+            DecorPile(c)
         }
     }
+}
+
+/**
+ * Salju di tepi atas kaca MiniPlayer. Dipasang di dalam Box milik MiniPlayer supaya selalu
+ * ikut posisi, lebar, dan kemunculannya. [glassInset] = jarak kaca dari tepi Box.
+ */
+@Composable
+fun SeasonalMiniCap(
+    glassInset: PaddingValues,
+    modifier: Modifier = Modifier,
+    viewModel: SeasonalViewModel = viewModel()
+) {
+    val config by viewModel.config.collectAsState()
+    val c = config ?: return
+    if (!c.isActive() || !c.pileEnabled) return
+
+    val direction = LocalLayoutDirection.current
+    DecorCap(
+        config = c,
+        modifier = modifier.padding(
+            start = glassInset.calculateStartPadding(direction) - CapMargin,
+            end = glassInset.calculateEndPadding(direction) - CapMargin,
+            top = glassInset.calculateTopPadding() - CapCardTop
+        )
+    )
 }
 
 private class Particle {
@@ -234,12 +269,15 @@ private fun FallingParticles(c: SeasonalConfig) {
     LaunchedEffect(Unit) {
         while (true) withFrameNanos { time = it }
     }
+    val colors = remember(c.theme, c.particleColor) {
+        c.particleColor?.let { listOf(it) } ?: themeColors(c.theme)
+    }
     val painter = if (c.particleImageUrl != null) rememberAsyncImagePainter(c.particleImageUrl) else null
 
     // Canvas tidak menangkap sentuhan, jadi layar di bawahnya tetap bisa disentuh
     Canvas(Modifier.fillMaxSize()) {
         val sec = ((time / 1e9) % 100000.0).toFloat()
-        particles.forEach { p ->
+        particles.forEachIndexed { index, p ->
             val r = p.radius.dp.toPx()
             val progress = (p.offset + sec * p.speed * c.particleSpeed * 0.06f) % 1f
             val y = progress * (size.height + 4 * r) - 2 * r
@@ -250,7 +288,19 @@ private fun FallingParticles(c: SeasonalConfig) {
                     with(painter) { draw(Size(s, s), alpha = p.alpha) }
                 }
             } else {
-                drawFlake(Offset(x, y), r, p.phase + sec * p.spin, c.particleColor, p.alpha)
+                val color = colors[index % colors.size]
+                val rotation = p.phase + sec * p.spin
+                when (c.theme) {
+                    SeasonalTheme.SNOW -> drawFlake(Offset(x, y), r, rotation, color, p.alpha)
+                    SeasonalTheme.AUTUMN -> drawLeaf(Offset(x, y), r * 1.3f, rotation, color, p.alpha)
+                    SeasonalTheme.SUMMER -> drawPetal(Offset(x, y), r, rotation, color, p.alpha)
+                    SeasonalTheme.EID ->
+                        if (index % 3 == 0) drawCrescent(Offset(x, y), r * 1.2f, color, p.alpha)
+                        else drawStar(Offset(x, y), r, rotation, color, p.alpha)
+                    SeasonalTheme.LUNAR ->
+                        if (index % 3 == 0) drawCoin(Offset(x, y), r, color = Color(0xFFF2B72E), alpha = p.alpha)
+                        else drawFlower(Offset(x, y), r, color.copy(alpha = p.alpha))
+                }
             }
         }
     }
@@ -306,12 +356,16 @@ private fun outlineAt(s: Float, l: Float, rt: Float, top: Float, r: Float, d: Fl
 @Composable
 private fun SnowCap(imageUrl: String?, color: Color, modifier: Modifier = Modifier) {
     if (imageUrl != null) {
-        AsyncImage(
-            model = imageUrl,
-            contentDescription = null,
-            contentScale = ContentScale.FillWidth,
-            modifier = modifier.fillMaxWidth()
-        )
+        Box(modifier.fillMaxWidth().height(CapHeight)) {
+            AsyncImage(
+                model = imageUrl,
+                contentDescription = null,
+                contentScale = ContentScale.FillWidth,
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .wrapContentHeight(align = Alignment.Bottom, unbounded = true)
+            )
+        }
         return
     }
     Canvas(modifier.fillMaxWidth().height(CapHeight)) {
@@ -336,10 +390,10 @@ private fun SnowCap(imageUrl: String?, color: Color, modifier: Modifier = Modifi
             return depth * dp * exp(-((s - c) / (half * dp)).pow(2))
         }
         fun outer(s: Float) = envelope(s) *
-            (2f * dp + 0.8f * dp * sin(s / (17f * dp)) + 0.5f * dp * sin(s / (7f * dp) + 1f))
+                (2f * dp + 0.8f * dp * sin(s / (17f * dp)) + 0.5f * dp * sin(s / (7f * dp) + 1f))
         fun inner(s: Float) = envelope(s) *
-            (4f * dp + 1.2f * dp * sin(s / (13f * dp) + 2f) +
-                drip(s, 0.18f, 5f, 5f) + drip(s, 0.47f, 3.5f, 4f) + drip(s, 0.76f, 7f, 6f))
+                (4f * dp + 1.2f * dp * sin(s / (13f * dp) + 2f) +
+                        drip(s, 0.18f, 5f, 5f) + drip(s, 0.47f, 3.5f, 4f) + drip(s, 0.76f, 7f, 6f))
 
         val path = Path()
         var s = 0f
@@ -388,5 +442,184 @@ private fun SnowPile(
         drawPath(wavePath(size.width, size.height * 0.8f, k, 0f, false).also {
             it.translate(Offset(0f, size.height * 0.2f))
         }, color)
+    }
+}
+
+private fun themeColors(theme: SeasonalTheme): List<Color> = when (theme) {
+    SeasonalTheme.SNOW -> listOf(Color.White)
+    SeasonalTheme.AUTUMN -> listOf(Color(0xFFE8862B), Color(0xFFC4481F), Color(0xFFE5B53A), Color(0xFF9A5A2C))
+    SeasonalTheme.SUMMER -> listOf(Color(0xFFFF8FB1), Color(0xFFFFD166), Color(0xFFFF7A6B), Color(0xFFFFF1F5))
+    SeasonalTheme.EID -> listOf(Color(0xFFF2C14E), Color(0xFFFFE29A), Color(0xFF7BC67E))
+    SeasonalTheme.LUNAR -> listOf(Color(0xFFE5383B), Color(0xFFFF8FA3), Color(0xFFC1121F))
+}
+
+private fun DrawScope.drawLeaf(center: Offset, r: Float, rot: Float, color: Color, alpha: Float) {
+    rotate(degrees = rot * 180f / PI.toFloat(), pivot = center) {
+        val leaf = Path().apply {
+            moveTo(center.x, center.y - r)
+            quadraticBezierTo(center.x + r, center.y - r * 0.2f, center.x, center.y + r)
+            quadraticBezierTo(center.x - r, center.y - r * 0.2f, center.x, center.y - r)
+            close()
+        }
+        drawPath(leaf, color.copy(alpha = alpha))
+        drawLine(
+            Color(0xFF6B3A1A).copy(alpha = alpha * 0.7f),
+            Offset(center.x, center.y - r * 0.6f),
+            Offset(center.x, center.y + r * 1.3f),
+            (r * 0.12f).coerceAtLeast(1f),
+            StrokeCap.Round
+        )
+    }
+}
+
+private fun DrawScope.drawPetal(center: Offset, r: Float, rot: Float, color: Color, alpha: Float) {
+    rotate(degrees = rot * 180f / PI.toFloat(), pivot = center) {
+        drawOval(
+            color = color.copy(alpha = alpha),
+            topLeft = Offset(center.x - r * 0.55f, center.y - r),
+            size = Size(r * 1.1f, r * 2f)
+        )
+    }
+}
+
+private fun DrawScope.drawFlower(center: Offset, r: Float, color: Color) {
+    for (i in 0 until 5) {
+        val a = i * (2f * PI.toFloat() / 5f)
+        drawCircle(color, r * 0.52f, Offset(center.x + cos(a) * r * 0.6f, center.y + sin(a) * r * 0.6f))
+    }
+    drawCircle(Color(0xFFF59E0B), r * 0.38f, center)
+}
+
+private fun DrawScope.drawOrnament(theme: SeasonalTheme, index: Int, center: Offset, r: Float) {
+    val colors = themeColors(theme)
+    val color = colors[index % colors.size]
+    when (theme) {
+        SeasonalTheme.AUTUMN -> drawLeaf(center, r, 1.2f + index * 1.9f, color, 1f)
+        SeasonalTheme.SUMMER -> drawFlower(center, r * 0.75f, color)
+        SeasonalTheme.EID ->
+            if (index % 3 == 1) drawCrescent(center, r * 0.8f, Color(0xFFF2C14E), 1f)
+            else drawKetupat(center, r * 0.9f)
+        SeasonalTheme.LUNAR ->
+            if (index % 3 == 1) drawCoin(center, r * 0.7f, Color(0xFFF2B72E), 1f)
+            else drawLantern(center, r)
+        SeasonalTheme.SNOW -> Unit
+    }
+}
+
+private fun DrawScope.drawStar(center: Offset, r: Float, rot: Float, color: Color, alpha: Float) {
+    val star = Path()
+    for (i in 0 until 10) {
+        val radius = if (i % 2 == 0) r else r * 0.45f
+        val a = rot + i * (PI.toFloat() / 5f)
+        val x = center.x + cos(a) * radius
+        val y = center.y + sin(a) * radius
+        if (i == 0) star.moveTo(x, y) else star.lineTo(x, y)
+    }
+    star.close()
+    drawPath(star, color.copy(alpha = alpha))
+}
+
+private fun DrawScope.drawCrescent(center: Offset, r: Float, color: Color, alpha: Float) {
+    val full = Path().apply { addOval(Rect(center, r)) }
+    val bite = Path().apply { addOval(Rect(Offset(center.x + r * 0.5f, center.y - r * 0.25f), r * 0.85f)) }
+    val moon = Path().apply { op(full, bite, PathOperation.Difference) }
+    drawPath(moon, color.copy(alpha = alpha))
+}
+
+private fun DrawScope.drawKetupat(center: Offset, r: Float) {
+    val body = Path().apply {
+        moveTo(center.x, center.y - r)
+        lineTo(center.x + r, center.y)
+        lineTo(center.x, center.y + r)
+        lineTo(center.x - r, center.y)
+        close()
+    }
+    drawPath(body, Color(0xFF8BBF3F))
+    val weave = Color(0xFFE6F08A)
+    val half = r / 2
+    val stroke = (r * 0.14f).coerceAtLeast(1f)
+    drawLine(weave, Offset(center.x - half, center.y - half), Offset(center.x + half, center.y + half), stroke)
+    drawLine(weave, Offset(center.x - half, center.y + half), Offset(center.x + half, center.y - half), stroke)
+    drawLine(weave, Offset(center.x, center.y + r), Offset(center.x - half, center.y + r * 1.6f), stroke, StrokeCap.Round)
+    drawLine(weave, Offset(center.x, center.y + r), Offset(center.x + half, center.y + r * 1.6f), stroke, StrokeCap.Round)
+}
+
+private fun DrawScope.drawLantern(center: Offset, r: Float) {
+    val gold = Color(0xFFF2B72E)
+    drawOval(Color(0xFFD62828), Offset(center.x - r, center.y - r * 0.8f), Size(r * 2f, r * 1.6f))
+    drawRect(gold, Offset(center.x - r * 0.5f, center.y - r), Size(r, r * 0.3f))
+    drawRect(gold, Offset(center.x - r * 0.5f, center.y + r * 0.7f), Size(r, r * 0.3f))
+    drawLine(gold, Offset(center.x, center.y + r), Offset(center.x, center.y + r * 1.6f), (r * 0.18f).coerceAtLeast(1f), StrokeCap.Round)
+}
+
+private fun DrawScope.drawCoin(center: Offset, r: Float, color: Color, alpha: Float) {
+    drawCircle(color.copy(alpha = alpha), r, center)
+    drawRect(
+        Color(0xFF9A6A00).copy(alpha = alpha),
+        Offset(center.x - r * 0.3f, center.y - r * 0.3f),
+        Size(r * 0.6f, r * 0.6f)
+    )
+}
+
+private val CapSpots = listOf(0.07f, 0.12f, 0.17f, 0.43f, 0.48f, 0.74f, 0.81f, 0.86f, 0.93f)
+
+@Composable
+private fun DecorCap(config: SeasonalConfig, modifier: Modifier = Modifier) {
+    if (config.theme == SeasonalTheme.SNOW || config.pileImageUrl != null) {
+        SnowCap(
+            imageUrl = config.pileImageUrl,
+            color = config.pileColor ?: Color(0xFFE8F7FF),
+            modifier = modifier
+        )
+        return
+    }
+    Canvas(modifier.fillMaxWidth().height(CapHeight)) {
+        val margin = CapMargin.toPx()
+        val top = CapCardTop.toPx()
+        val width = size.width - 2 * margin
+        CapSpots.forEachIndexed { index, spot ->
+            val r = (6 + index % 3).dp.toPx()
+            val y = top - (index % 2).dp.toPx()
+            drawOrnament(config.theme, index, Offset(margin + width * spot, y), r)
+        }
+    }
+}
+
+@Composable
+private fun DecorPile(config: SeasonalConfig) {
+    val front = config.pileColor ?: when (config.theme) {
+        SeasonalTheme.SNOW -> Color(0xFFE8F7FF)
+        SeasonalTheme.AUTUMN -> Color(0xFFB8621F)
+        SeasonalTheme.SUMMER -> Color(0xFF6FBF5E)
+        SeasonalTheme.EID -> Color(0xFF2E8B57)
+        SeasonalTheme.LUNAR -> Color(0xFFB3141D)
+    }
+    val back = config.bottomBackColor ?: when (config.theme) {
+        SeasonalTheme.SNOW -> Color(0xFFBFE6F7)
+        SeasonalTheme.AUTUMN -> Color(0xFF7A3F1D)
+        SeasonalTheme.SUMMER -> Color(0xFF3E8E4A)
+        SeasonalTheme.EID -> Color(0xFF1D5C3A)
+        SeasonalTheme.LUNAR -> Color(0xFFE0A526)
+    }
+    Box(Modifier.fillMaxWidth()) {
+        SnowPile(
+            imageUrl = config.bottomImageUrl,
+            color = front,
+            backColor = back,
+            height = 22.dp
+        )
+        if (config.theme != SeasonalTheme.SNOW && config.bottomImageUrl == null) {
+            Canvas(Modifier.matchParentSize()) {
+                val step = 18.dp.toPx()
+                var x = step / 2
+                var index = 0
+                while (x < size.width) {
+                    val y = size.height * 0.55f + sin(index * 2.1f) * 4.dp.toPx()
+                    drawOrnament(config.theme, index, Offset(x, y), 7.dp.toPx())
+                    x += step
+                    index++
+                }
+            }
+        }
     }
 }

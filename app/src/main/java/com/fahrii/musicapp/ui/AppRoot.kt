@@ -248,548 +248,548 @@ private fun AppRootContent(
                 // membiaskan wallpaper (bukan sekadar warna latar polos)
                 Box(modifier = Modifier.fillMaxSize().glassSource(backdrop)) {
 
-                // Wallpaper kustom hanya untuk Beranda dan Koleksi
-                // Di halaman detail, ikuti halaman di bawahnya: saat geser kembali ke Beranda/Koleksi,
-                // wallpaper sudah ada di belakang (bukan baru muncul setelah geseran selesai).
-                val wallpaperRoute = if (isDetailRoute(route)) {
-                    navController.previousBackStackEntry?.destination?.route
-                } else {
-                    route
-                }
-                WallpaperLayer(visible = wallpaperRoute == ROUTE_HOME || wallpaperRoute == ROUTE_LIBRARY)
+                    // Wallpaper kustom hanya untuk Beranda dan Koleksi
+                    // Di halaman detail, ikuti halaman di bawahnya: saat geser kembali ke Beranda/Koleksi,
+                    // wallpaper sudah ada di belakang (bukan baru muncul setelah geseran selesai).
+                    val wallpaperRoute = if (isDetailRoute(route)) {
+                        navController.previousBackStackEntry?.destination?.route
+                    } else {
+                        route
+                    }
+                    WallpaperLayer(visible = wallpaperRoute == ROUTE_HOME || wallpaperRoute == ROUTE_LIBRARY)
 
-                CompositionLocalProvider(
-                    LocalBottomInset provides bottomInset,
-                    LocalSongMenu provides songMenu,
-                    LocalDownloadedUrls provides downloadedUrls,
-                    LocalIsCoveredByPush provides isCoveredByPush,
-                    LocalCurrentEntryId provides backStackEntry?.id
-                ) {
-                    NavHost(
-                        navController = navController,
-                        startDestination = ROUTE_HOME,
-                        modifier = Modifier.fillMaxSize(),
-                        enterTransition = {
-                            val dir = tabSlideDirection(initialState.destination.route, targetState.destination.route)
-                            when {
-                                dir > 0 -> slideIntoContainer(AnimatedContentTransitionScope.SlideDirection.Left, tween(TAB_SLIDE_MS, easing = FastOutSlowInEasing))
-                                dir < 0 -> slideIntoContainer(AnimatedContentTransitionScope.SlideDirection.Right, tween(TAB_SLIDE_MS, easing = FastOutSlowInEasing))
-                                else -> fadeIn(tween(300))
-                            }
-                        },
-                        exitTransition = {
-                            val dir = tabSlideDirection(initialState.destination.route, targetState.destination.route)
-                            when {
-                                dir > 0 -> slideOutOfContainer(AnimatedContentTransitionScope.SlideDirection.Left, tween(TAB_SLIDE_MS, easing = FastOutSlowInEasing))
-                                dir < 0 -> slideOutOfContainer(AnimatedContentTransitionScope.SlideDirection.Right, tween(TAB_SLIDE_MS, easing = FastOutSlowInEasing))
-                                else -> fadeOut(tween(300))
-                            }
-                        },
-                        popEnterTransition = {
-                            val dir = tabSlideDirection(initialState.destination.route, targetState.destination.route)
-                            when {
-                                isDetailRoute(initialState.destination.route) -> backSwipeEnter()
-                                dir > 0 -> slideIntoContainer(AnimatedContentTransitionScope.SlideDirection.Left, tween(TAB_SLIDE_MS, easing = FastOutSlowInEasing))
-                                dir < 0 -> slideIntoContainer(AnimatedContentTransitionScope.SlideDirection.Right, tween(TAB_SLIDE_MS, easing = FastOutSlowInEasing))
-                                else -> fadeIn(tween(300))
-                            }
-                        },
-                        popExitTransition = {
-                            val dir = tabSlideDirection(initialState.destination.route, targetState.destination.route)
-                            when {
-                                isDetailRoute(initialState.destination.route) -> backSwipeExit()
-                                dir > 0 -> slideOutOfContainer(AnimatedContentTransitionScope.SlideDirection.Left, tween(TAB_SLIDE_MS, easing = FastOutSlowInEasing))
-                                dir < 0 -> slideOutOfContainer(AnimatedContentTransitionScope.SlideDirection.Right, tween(TAB_SLIDE_MS, easing = FastOutSlowInEasing))
-                                else -> fadeOut(tween(300))
-                            }
-                        }
+                    CompositionLocalProvider(
+                        LocalBottomInset provides bottomInset,
+                        LocalSongMenu provides songMenu,
+                        LocalDownloadedUrls provides downloadedUrls,
+                        LocalIsCoveredByPush provides isCoveredByPush,
+                        LocalCurrentEntryId provides backStackEntry?.id
                     ) {
-                        composable(ROUTE_HOME) {
-                            val transitioning = transition.currentState != EnterExitState.Visible ||
-                                transition.targetState != EnterExitState.Visible
-                            SideEffect { homeInTransition = transitioning }
-                            DisposableEffect(Unit) { onDispose { homeInTransition = false } }
-
-                            Box(Modifier.fillMaxSize()) {
-                                Box(
-                                    Modifier.fillMaxSize().then(
-                                        if (homeHeaderInPage) Modifier.glassSource(homeBackdrop) else Modifier
-                                    )
-                                ) {
-                                    HomeScreen(
-                                        viewModel = homeViewModel,
-                                        onPlay = { songs, index, source -> playerViewModel.playQueue(songs, index, source) },
-                                        onOpenAlbum = ::openAlbum,
-                                        onGenreClick = ::openGenre,
-                                        onArtistClick = { name -> navController.navigate("artist/${Uri.encode(name)}") },
-                                        listState = homeListState,
-                                        onPickClick = { navController.navigate("pick/$it") },
-                                        onSeeAllForYou = { navController.navigate(ROUTE_FOR_YOU) },
-                                        onSeeAllNewReleases = { navController.navigate(ROUTE_NEW_RELEASES) },
-                                        onSeeAllTrending = { navController.navigate(ROUTE_TRENDING) },
-                                        currentSongUrl = playerState.currentSong?.url,
-                                        isPlaying = playerState.isPlaying,
-                                        onTogglePlay = playerViewModel::togglePlayPause,
-                                        topInset = with(density) { headerHeightPx.toDp() },
-                                        onPullRefresh = playerViewModel::recoverFromError
-                                    )
+                        NavHost(
+                            navController = navController,
+                            startDestination = ROUTE_HOME,
+                            modifier = Modifier.fillMaxSize(),
+                            enterTransition = {
+                                val dir = tabSlideDirection(initialState.destination.route, targetState.destination.route)
+                                when {
+                                    dir > 0 -> slideIntoContainer(AnimatedContentTransitionScope.SlideDirection.Left, tween(TAB_SLIDE_MS, easing = FastOutSlowInEasing))
+                                    dir < 0 -> slideIntoContainer(AnimatedContentTransitionScope.SlideDirection.Right, tween(TAB_SLIDE_MS, easing = FastOutSlowInEasing))
+                                    else -> fadeIn(tween(300))
                                 }
+                            },
+                            exitTransition = {
+                                val dir = tabSlideDirection(initialState.destination.route, targetState.destination.route)
+                                when {
+                                    dir > 0 -> slideOutOfContainer(AnimatedContentTransitionScope.SlideDirection.Left, tween(TAB_SLIDE_MS, easing = FastOutSlowInEasing))
+                                    dir < 0 -> slideOutOfContainer(AnimatedContentTransitionScope.SlideDirection.Right, tween(TAB_SLIDE_MS, easing = FastOutSlowInEasing))
+                                    else -> fadeOut(tween(300))
+                                }
+                            },
+                            popEnterTransition = {
+                                val dir = tabSlideDirection(initialState.destination.route, targetState.destination.route)
+                                when {
+                                    isDetailRoute(initialState.destination.route) -> backSwipeEnter()
+                                    dir > 0 -> slideIntoContainer(AnimatedContentTransitionScope.SlideDirection.Left, tween(TAB_SLIDE_MS, easing = FastOutSlowInEasing))
+                                    dir < 0 -> slideIntoContainer(AnimatedContentTransitionScope.SlideDirection.Right, tween(TAB_SLIDE_MS, easing = FastOutSlowInEasing))
+                                    else -> fadeIn(tween(300))
+                                }
+                            },
+                            popExitTransition = {
+                                val dir = tabSlideDirection(initialState.destination.route, targetState.destination.route)
+                                when {
+                                    isDetailRoute(initialState.destination.route) -> backSwipeExit()
+                                    dir > 0 -> slideOutOfContainer(AnimatedContentTransitionScope.SlideDirection.Left, tween(TAB_SLIDE_MS, easing = FastOutSlowInEasing))
+                                    dir < 0 -> slideOutOfContainer(AnimatedContentTransitionScope.SlideDirection.Right, tween(TAB_SLIDE_MS, easing = FastOutSlowInEasing))
+                                    else -> fadeOut(tween(300))
+                                }
+                            }
+                        ) {
+                            composable(ROUTE_HOME) {
+                                val transitioning = transition.currentState != EnterExitState.Visible ||
+                                        transition.targetState != EnterExitState.Visible
+                                SideEffect { homeInTransition = transitioning }
+                                DisposableEffect(Unit) { onDispose { homeInTransition = false } }
 
-                                // Header versi halaman: ikut membesar/mengecil bersama Beranda saat kembali dari
-                                // halaman detail. Kacanya memakai homeBackdrop, bukan backdrop utama.
-                                if (homeHeaderInPage) {
-                                    Box(modifier = Modifier.align(Alignment.TopCenter).fillMaxWidth()) {
-                                        Box(
-                                            modifier = Modifier
-                                                .matchParentSize()
-                                                .graphicsLayer { alpha = headerGlassAlpha }
-                                                .glass(
-                                                    homeBackdrop,
-                                                    RoundedCornerShape(bottomStart = 28.dp, bottomEnd = 28.dp)
-                                                )
+                                Box(Modifier.fillMaxSize()) {
+                                    Box(
+                                        Modifier.fillMaxSize().then(
+                                            if (homeHeaderInPage) Modifier.glassSource(homeBackdrop) else Modifier
                                         )
-                                        HomeHeader(
-                                            onHistoryClick = {},
-                                            onSettingsClick = { navController.navigate(ROUTE_SETTINGS) },
-                                            modifier = Modifier.statusBarsPadding()
+                                    ) {
+                                        HomeScreen(
+                                            viewModel = homeViewModel,
+                                            onPlay = { songs, index, source -> playerViewModel.playQueue(songs, index, source) },
+                                            onOpenAlbum = ::openAlbum,
+                                            onGenreClick = ::openGenre,
+                                            onArtistClick = { name -> navController.navigate("artist/${Uri.encode(name)}") },
+                                            listState = homeListState,
+                                            onPickClick = { navController.navigate("pick/$it") },
+                                            onSeeAllForYou = { navController.navigate(ROUTE_FOR_YOU) },
+                                            onSeeAllNewReleases = { navController.navigate(ROUTE_NEW_RELEASES) },
+                                            onSeeAllTrending = { navController.navigate(ROUTE_TRENDING) },
+                                            currentSongUrl = playerState.currentSong?.url,
+                                            isPlaying = playerState.isPlaying,
+                                            onTogglePlay = playerViewModel::togglePlayPause,
+                                            topInset = with(density) { headerHeightPx.toDp() },
+                                            onPullRefresh = playerViewModel::recoverFromError
                                         )
+                                    }
+
+                                    // Header versi halaman: ikut membesar/mengecil bersama Beranda saat kembali dari
+                                    // halaman detail. Kacanya memakai homeBackdrop, bukan backdrop utama.
+                                    if (homeHeaderInPage) {
+                                        Box(modifier = Modifier.align(Alignment.TopCenter).fillMaxWidth()) {
+                                            Box(
+                                                modifier = Modifier
+                                                    .matchParentSize()
+                                                    .graphicsLayer { alpha = headerGlassAlpha }
+                                                    .glass(
+                                                        homeBackdrop,
+                                                        RoundedCornerShape(bottomStart = 28.dp, bottomEnd = 28.dp)
+                                                    )
+                                            )
+                                            HomeHeader(
+                                                onHistoryClick = {},
+                                                onSettingsClick = { navController.navigate(ROUTE_SETTINGS) },
+                                                modifier = Modifier.statusBarsPadding()
+                                            )
+                                        }
                                     }
                                 }
                             }
-                        }
 
-                        composable(ROUTE_SEARCH) {
-                            Box(Modifier.fillMaxSize().statusBarsPadding()) {
-                                SearchScreen(
-                                    viewModel = searchViewModel,
+                            composable(ROUTE_SEARCH) {
+                                Box(Modifier.fillMaxSize().statusBarsPadding()) {
+                                    SearchScreen(
+                                        viewModel = searchViewModel,
+                                        currentSongUrl = playerState.currentSong?.url,
+                                        isPlaying = playerState.isPlaying,
+                                        onSongClick = { songs, index ->
+                                            val q = searchViewModel.state.value.query.trim()
+                                            // Hanya lagu yang diklik yang masuk antrean. Lagu setelahnya diambil otomatis
+                                            // dari lagu yang mirip (rekomendasi YouTube), bukan mengikuti urutan hasil pencarian.
+                                            songs.getOrNull(index)?.let { song ->
+                                                playerViewModel.playQueue(
+                                                    listOf(song), 0,
+                                                    if (q.isNotEmpty()) "Pencarian \"$q\"" else "Pencarian"
+                                                )
+                                            }
+                                        },
+                                        onArtistClick = { name -> navController.navigate("artist/${Uri.encode(name)}") },
+                                        onAlbumClick = ::openAlbum
+                                    )
+                                }
+                            }
+
+                            composable(ROUTE_LIBRARY) {
+                                val importState by libraryViewModel.importState.collectAsState()
+                                Box(Modifier.fillMaxSize().statusBarsPadding()) {
+                                    LibraryScreen(
+                                        library = library,
+                                        history = playHistory,
+                                        currentSongUrl = playerState.currentSong?.url,
+                                        isPlaying = playerState.isPlaying,
+                                        onOpenFavorites = { navController.navigate(ROUTE_LIKED) },
+                                        onOpenReplay = { navController.navigate(ROUTE_REPLAY) },
+                                        onOpenMostPlayed = { navController.navigate(ROUTE_MOST_PLAYED) },
+                                        onOpenDownloads = { navController.navigate(ROUTE_DOWNLOADS) },
+                                        onOpenPlaylist = { id -> navController.navigate("playlist/$id") },
+                                        onCreatePlaylist = { name -> libraryViewModel.createPlaylist(name) },
+                                        onPlayHistory = { songs, index -> playerViewModel.playQueue(songs, index, "Riwayat") },
+                                        onRemoveHistory = { libraryViewModel.removeFromHistory(it.url) },
+                                        importState = importState,
+                                        onImportPlaylist = libraryViewModel::importPlaylist,
+                                        onCancelImport = libraryViewModel::cancelImport,
+                                        onImportConsumed = libraryViewModel::consumeImport
+                                    )
+                                }
+                            }
+
+                            detailComposable(ROUTE_REPLAY) {
+                                val replayStats by libraryViewModel.replayStats.collectAsState()
+                                val artistImages by libraryViewModel.artistImages.collectAsState()
+                                val songAlbums by libraryViewModel.songAlbums.collectAsState()
+                                // Ikut tema terang/gelap seperti halaman lain (tidak lagi dipaksa gelap)
+                                ReplayScreen(
+                                    stats = replayStats,
+                                    artistImages = artistImages,
+                                    onRequestArtistImage = libraryViewModel::requestArtistImage,
+                                    songAlbums = songAlbums,
+                                    onRequestSongAlbum = libraryViewModel::requestSongAlbum,
+                                    onOpenArtist = { name -> navController.navigate("artist/${Uri.encode(name)}") },
+                                    onBack = { navController.popBackStack() },
+                                    onPlay = { songs, index -> playerViewModel.playQueue(songs, index, "Replay") },
+                                    currentSongUrl = playerState.currentSong?.url,
+                                    isPlaying = playerState.isPlaying
+                                )
+                            }
+
+                            detailComposable(
+                                route = ROUTE_ARTIST,
+                                arguments = listOf(navArgument("name") { type = NavType.StringType })
+                            ) { entry ->
+                                val name = entry.arguments?.getString("name").orEmpty()
+                                val artistViewModel: ArtistViewModel = viewModel()
+                                val artistState by artistViewModel.state.collectAsState()
+                                LaunchedEffect(name) { artistViewModel.load(name) }
+
+                                ArtistScreen(
+                                    state = artistState,
                                     currentSongUrl = playerState.currentSong?.url,
                                     isPlaying = playerState.isPlaying,
-                                    onSongClick = { songs, index ->
-                                        val q = searchViewModel.state.value.query.trim()
-                                        // Hanya lagu yang diklik yang masuk antrean. Lagu setelahnya diambil otomatis
-                                        // dari lagu yang mirip (rekomendasi YouTube), bukan mengikuti urutan hasil pencarian.
-                                        songs.getOrNull(index)?.let { song ->
-                                            playerViewModel.playQueue(
-                                                listOf(song), 0,
-                                                if (q.isNotEmpty()) "Pencarian \"$q\"" else "Pencarian"
-                                            )
-                                        }
-                                    },
-                                    onArtistClick = { name -> navController.navigate("artist/${Uri.encode(name)}") },
+                                    onBack = { navController.popBackStack() },
+                                    onPlay = { songs, index -> playerViewModel.playQueue(songs, index, "Artis \"$name\"") },
                                     onAlbumClick = ::openAlbum
                                 )
                             }
-                        }
 
-                        composable(ROUTE_LIBRARY) {
-                            val importState by libraryViewModel.importState.collectAsState()
-                            Box(Modifier.fillMaxSize().statusBarsPadding()) {
-                                LibraryScreen(
-                                    library = library,
-                                    history = playHistory,
+                            detailComposable(
+                                route = ROUTE_ALBUM,
+                                arguments = listOf(
+                                    navArgument("title") { type = NavType.StringType; defaultValue = "" },
+                                    navArgument("artist") { type = NavType.StringType; defaultValue = "" },
+                                    navArgument("url") { type = NavType.StringType; defaultValue = "" },
+                                    navArgument("cover") { type = NavType.StringType; defaultValue = "" }
+                                )
+                            ) { entry ->
+                                val title = entry.arguments?.getString("title").orEmpty()
+                                val artist = entry.arguments?.getString("artist").orEmpty()
+                                val url = entry.arguments?.getString("url").orEmpty()
+                                val cover = entry.arguments?.getString("cover").orEmpty().ifBlank { null }
+                                val albumViewModel: AlbumViewModel = viewModel()
+                                val albumState by albumViewModel.state.collectAsState()
+                                LaunchedEffect(url, title, artist) { albumViewModel.load(url, title, artist, cover) }
+
+                                AlbumScreen(
+                                    state = albumState,
                                     currentSongUrl = playerState.currentSong?.url,
                                     isPlaying = playerState.isPlaying,
-                                    onOpenFavorites = { navController.navigate(ROUTE_LIKED) },
-                                    onOpenReplay = { navController.navigate(ROUTE_REPLAY) },
-                                    onOpenMostPlayed = { navController.navigate(ROUTE_MOST_PLAYED) },
-                                    onOpenDownloads = { navController.navigate(ROUTE_DOWNLOADS) },
-                                    onOpenPlaylist = { id -> navController.navigate("playlist/$id") },
-                                    onCreatePlaylist = { name -> libraryViewModel.createPlaylist(name) },
-                                    onPlayHistory = { songs, index -> playerViewModel.playQueue(songs, index, "Riwayat") },
-                                    onRemoveHistory = { libraryViewModel.removeFromHistory(it.url) },
-                                    importState = importState,
-                                    onImportPlaylist = libraryViewModel::importPlaylist,
-                                    onCancelImport = libraryViewModel::cancelImport,
-                                    onImportConsumed = libraryViewModel::consumeImport
+                                    onBack = { navController.popBackStack() },
+                                    onOpenArtist = { name -> navController.navigate("artist/${Uri.encode(name)}") },
+                                    onPlay = { songs, index ->
+                                        playerViewModel.playQueue(songs, index, "Album \"${albumState.title}\"")
+                                    }
                                 )
                             }
-                        }
 
-                        detailComposable(ROUTE_REPLAY) {
-                            val replayStats by libraryViewModel.replayStats.collectAsState()
-                            val artistImages by libraryViewModel.artistImages.collectAsState()
-                            val songAlbums by libraryViewModel.songAlbums.collectAsState()
-                            // Ikut tema terang/gelap seperti halaman lain (tidak lagi dipaksa gelap)
-                            ReplayScreen(
-                                stats = replayStats,
-                                artistImages = artistImages,
-                                onRequestArtistImage = libraryViewModel::requestArtistImage,
-                                songAlbums = songAlbums,
-                                onRequestSongAlbum = libraryViewModel::requestSongAlbum,
-                                onOpenArtist = { name -> navController.navigate("artist/${Uri.encode(name)}") },
-                                onBack = { navController.popBackStack() },
-                                onPlay = { songs, index -> playerViewModel.playQueue(songs, index, "Replay") },
-                                currentSongUrl = playerState.currentSong?.url,
-                                isPlaying = playerState.isPlaying
-                            )
-                        }
-
-                        detailComposable(
-                            route = ROUTE_ARTIST,
-                            arguments = listOf(navArgument("name") { type = NavType.StringType })
-                        ) { entry ->
-                            val name = entry.arguments?.getString("name").orEmpty()
-                            val artistViewModel: ArtistViewModel = viewModel()
-                            val artistState by artistViewModel.state.collectAsState()
-                            LaunchedEffect(name) { artistViewModel.load(name) }
-
-                            ArtistScreen(
-                                state = artistState,
-                                currentSongUrl = playerState.currentSong?.url,
-                                isPlaying = playerState.isPlaying,
-                                onBack = { navController.popBackStack() },
-                                onPlay = { songs, index -> playerViewModel.playQueue(songs, index, "Artis \"$name\"") },
-                                onAlbumClick = ::openAlbum
-                            )
-                        }
-
-                        detailComposable(
-                            route = ROUTE_ALBUM,
-                            arguments = listOf(
-                                navArgument("title") { type = NavType.StringType; defaultValue = "" },
-                                navArgument("artist") { type = NavType.StringType; defaultValue = "" },
-                                navArgument("url") { type = NavType.StringType; defaultValue = "" },
-                                navArgument("cover") { type = NavType.StringType; defaultValue = "" }
-                            )
-                        ) { entry ->
-                            val title = entry.arguments?.getString("title").orEmpty()
-                            val artist = entry.arguments?.getString("artist").orEmpty()
-                            val url = entry.arguments?.getString("url").orEmpty()
-                            val cover = entry.arguments?.getString("cover").orEmpty().ifBlank { null }
-                            val albumViewModel: AlbumViewModel = viewModel()
-                            val albumState by albumViewModel.state.collectAsState()
-                            LaunchedEffect(url, title, artist) { albumViewModel.load(url, title, artist, cover) }
-
-                            AlbumScreen(
-                                state = albumState,
-                                currentSongUrl = playerState.currentSong?.url,
-                                isPlaying = playerState.isPlaying,
-                                onBack = { navController.popBackStack() },
-                                onOpenArtist = { name -> navController.navigate("artist/${Uri.encode(name)}") },
-                                onPlay = { songs, index ->
-                                    playerViewModel.playQueue(songs, index, "Album \"${albumState.title}\"")
-                                }
-                            )
-                        }
-
-                        detailComposable(
-                            route = ROUTE_GENRE,
-                            arguments = listOf(
-                                navArgument("name") { type = NavType.StringType; defaultValue = "" },
-                                navArgument("query") { type = NavType.StringType; defaultValue = "" },
-                                navArgument("accent") { type = NavType.IntType; defaultValue = 0 }
-                            )
-                        ) { entry ->
-                            val name = entry.arguments?.getString("name").orEmpty()
-                            val query = entry.arguments?.getString("query").orEmpty()
-                            val accent = androidx.compose.ui.graphics.Color(entry.arguments?.getInt("accent") ?: 0)
-                            val genreViewModel: GenreViewModel = viewModel()
-                            val genreState by genreViewModel.state.collectAsState()
-                            LaunchedEffect(name, query) { genreViewModel.load(name, query) }
-
-                            GenreScreen(
-                                state = genreState,
-                                accent = accent,
-                                currentSongUrl = playerState.currentSong?.url,
-                                isPlaying = playerState.isPlaying,
-                                onBack = { navController.popBackStack() },
-                                onPlay = { songs, index -> playerViewModel.playQueue(songs, index, "Genre \"$name\"") },
-                                onOpenArtist = { artist -> navController.navigate("artist/${Uri.encode(artist)}") },
-                                onOpenAlbum = ::openAlbum,
-                                onSeeAllSongs = { navController.navigate(ROUTE_GENRE_SONGS) }
-                            )
-                        }
-
-                        detailComposable(ROUTE_GENRE_SONGS) {
-                            val genreEntry = remember(it) {
-                                runCatching { navController.getBackStackEntry(ROUTE_GENRE) }.getOrNull()
-                            }
-                            if (genreEntry == null) {
-                                LaunchedEffect(Unit) { navController.popBackStack() }
-                            } else {
-                                val genreViewModel: GenreViewModel = viewModel(viewModelStoreOwner = genreEntry)
+                            detailComposable(
+                                route = ROUTE_GENRE,
+                                arguments = listOf(
+                                    navArgument("name") { type = NavType.StringType; defaultValue = "" },
+                                    navArgument("query") { type = NavType.StringType; defaultValue = "" },
+                                    navArgument("accent") { type = NavType.IntType; defaultValue = 0 }
+                                )
+                            ) { entry ->
+                                val name = entry.arguments?.getString("name").orEmpty()
+                                val query = entry.arguments?.getString("query").orEmpty()
+                                val accent = androidx.compose.ui.graphics.Color(entry.arguments?.getInt("accent") ?: 0)
+                                val genreViewModel: GenreViewModel = viewModel()
                                 val genreState by genreViewModel.state.collectAsState()
+                                LaunchedEffect(name, query) { genreViewModel.load(name, query) }
+
+                                GenreScreen(
+                                    state = genreState,
+                                    accent = accent,
+                                    currentSongUrl = playerState.currentSong?.url,
+                                    isPlaying = playerState.isPlaying,
+                                    onBack = { navController.popBackStack() },
+                                    onPlay = { songs, index -> playerViewModel.playQueue(songs, index, "Genre \"$name\"") },
+                                    onOpenArtist = { artist -> navController.navigate("artist/${Uri.encode(artist)}") },
+                                    onOpenAlbum = ::openAlbum,
+                                    onSeeAllSongs = { navController.navigate(ROUTE_GENRE_SONGS) }
+                                )
+                            }
+
+                            detailComposable(ROUTE_GENRE_SONGS) {
+                                val genreEntry = remember(it) {
+                                    runCatching { navController.getBackStackEntry(ROUTE_GENRE) }.getOrNull()
+                                }
+                                if (genreEntry == null) {
+                                    LaunchedEffect(Unit) { navController.popBackStack() }
+                                } else {
+                                    val genreViewModel: GenreViewModel = viewModel(viewModelStoreOwner = genreEntry)
+                                    val genreState by genreViewModel.state.collectAsState()
+                                    PickDetailScreen(
+                                        pick = QuickPick(
+                                            label = "Lagu populer",
+                                            subtitle = "Genre ${genreState.name}",
+                                            query = "",
+                                            songs = genreState.songs
+                                        ),
+                                        currentSongUrl = playerState.currentSong?.url,
+                                        isPlaying = playerState.isPlaying,
+                                        onBack = { navController.popBackStack() },
+                                        onPlay = { songs, index ->
+                                            playerViewModel.playQueue(songs, index, "Genre \"${genreState.name}\"")
+                                        }
+                                    )
+                                }
+                            }
+
+                            detailComposable(ROUTE_NEW_RELEASES) {
+                                val homeState by homeViewModel.state.collectAsState()
+                                LaunchedEffect(homeState.newReleases.size) { homeViewModel.loadNewReleaseDurations() }
                                 PickDetailScreen(
                                     pick = QuickPick(
-                                        label = "Lagu populer",
-                                        subtitle = "Genre ${genreState.name}",
+                                        label = "Rilis Baru",
+                                        subtitle = "Rilis terbaru pilihan",
                                         query = "",
-                                        songs = genreState.songs
+                                        songs = homeState.newReleases
                                     ),
                                     currentSongUrl = playerState.currentSong?.url,
                                     isPlaying = playerState.isPlaying,
                                     onBack = { navController.popBackStack() },
                                     onPlay = { songs, index ->
-                                        playerViewModel.playQueue(songs, index, "Genre \"${genreState.name}\"")
-                                    }
-                                )
-                            }
-                        }
-
-                        detailComposable(ROUTE_NEW_RELEASES) {
-                            val homeState by homeViewModel.state.collectAsState()
-                            LaunchedEffect(homeState.newReleases.size) { homeViewModel.loadNewReleaseDurations() }
-                            PickDetailScreen(
-                                pick = QuickPick(
-                                    label = "Rilis Baru",
-                                    subtitle = "Rilis terbaru pilihan",
-                                    query = "",
-                                    songs = homeState.newReleases
-                                ),
-                                currentSongUrl = playerState.currentSong?.url,
-                                isPlaying = playerState.isPlaying,
-                                onBack = { navController.popBackStack() },
-                                onPlay = { songs, index ->
-                                    val tapped = songs.getOrNull(index)
-                                    if (tapped != null && tapped.isAlbumEntry()) {
-                                        openAlbum(tapped.toAlbumRef())
-                                    } else {
-                                        val playable = songs.filterNot { it.isAlbumEntry() }
-                                        val start = tapped?.let { t -> playable.indexOfFirst { it.url == t.url } } ?: 0
-                                        if (playable.isNotEmpty()) {
-                                            playerViewModel.playQueue(playable, start.coerceAtLeast(0), "Rilis Baru")
+                                        val tapped = songs.getOrNull(index)
+                                        if (tapped != null && tapped.isAlbumEntry()) {
+                                            openAlbum(tapped.toAlbumRef())
+                                        } else {
+                                            val playable = songs.filterNot { it.isAlbumEntry() }
+                                            val start = tapped?.let { t -> playable.indexOfFirst { it.url == t.url } } ?: 0
+                                            if (playable.isNotEmpty()) {
+                                                playerViewModel.playQueue(playable, start.coerceAtLeast(0), "Rilis Baru")
+                                            }
                                         }
                                     }
-                                }
-                            )
-                        }
-
-                        detailComposable(ROUTE_FOR_YOU) {
-                            val homeState by homeViewModel.state.collectAsState()
-                            PickDetailScreen(
-                                pick = QuickPick(
-                                    label = "Untukmu",
-                                    subtitle = "Dari artis favoritmu dan yang mirip",
-                                    query = "",
-                                    songs = homeState.forYou
-                                ),
-                                currentSongUrl = playerState.currentSong?.url,
-                                isPlaying = playerState.isPlaying,
-                                onBack = { navController.popBackStack() },
-                                onPlay = { songs, index -> playerViewModel.playQueue(songs, index, "Untukmu") }
-                            )
-                        }
-
-                        detailComposable(ROUTE_TRENDING) {
-                            val homeState by homeViewModel.state.collectAsState()
-                            PickDetailScreen(
-                                pick = QuickPick(
-                                    label = "Lagu Trending",
-                                    subtitle = "Top chart saat ini",
-                                    query = "",
-                                    songs = homeState.trending
-                                ),
-                                currentSongUrl = playerState.currentSong?.url,
-                                isPlaying = playerState.isPlaying,
-                                onBack = { navController.popBackStack() },
-                                onPlay = { songs, index -> playerViewModel.playQueue(songs, index, "Lagu Trending") }
-                            )
-                        }
-
-                        detailComposable(ROUTE_MOST_PLAYED) {
-                            Box(Modifier.fillMaxSize().statusBarsPadding()) {
-                                CollectionListScreen(
-                                    title = "Paling Sering Diputar",
-                                    songs = playHistory.sortedByDescending { it.plays }.map { it.song },
-                                    onBack = { navController.popBackStack() },
-                                    onPlay = { songs, index -> playerViewModel.playQueue(songs, index, "Paling Sering Diputar") },
-                                    currentSongUrl = playerState.currentSong?.url,
-                                    isPlaying = playerState.isPlaying,
-                                    removeLabel = "Hapus dari riwayat",
-                                    onRemove = { libraryViewModel.removeFromHistory(it.url) }
                                 )
                             }
-                        }
 
-                        detailComposable(ROUTE_SETTINGS) {
-                            val settingsViewModel: SettingsViewModel = viewModel()
-                            val crossfadeEnabled by settingsViewModel.crossfadeEnabled.collectAsState()
-                            val crossfadeSeconds by settingsViewModel.crossfadeSeconds.collectAsState()
-                            val streamQuality by settingsViewModel.streamQuality.collectAsState()
-                            val downloadQuality by settingsViewModel.downloadQuality.collectAsState()
-                            val skipSilence by settingsViewModel.skipSilence.collectAsState()
-                            val normalizeVolume by settingsViewModel.normalizeVolume.collectAsState()
-                            val shakeToSkip by settingsViewModel.shakeToSkip.collectAsState()
-                            val albumTheme by settingsViewModel.albumTheme.collectAsState()
-                            val playerUiStyle by settingsViewModel.playerUiStyle.collectAsState()
-                            val themeMode by settingsViewModel.themeMode.collectAsState()
-                            val accentColor by settingsViewModel.accentColor.collectAsState()
-                            val wallpaperPath by settingsViewModel.wallpaperPath.collectAsState()
-                            val wallpaperBlur by settingsViewModel.wallpaperBlur.collectAsState()
-                            val lyricsFontSize by settingsViewModel.lyricsFontSize.collectAsState()
-                            val lyricsBlur by settingsViewModel.lyricsBlur.collectAsState()
-                            val sleepTimerEndAt by settingsViewModel.sleepTimerEndAt.collectAsState()
-                            val downloadWifiOnly by settingsViewModel.downloadWifiOnly.collectAsState()
-                            val downloadedSongs by settingsViewModel.downloaded.collectAsState()
-                            val cacheBytes by settingsViewModel.cacheBytes.collectAsState()
-                            val backupBusy by settingsViewModel.backupBusy.collectAsState()
-                            val backupOutcome by settingsViewModel.backupOutcome.collectAsState()
-                            val equalizer by settingsViewModel.equalizer.collectAsState()
-                            Box(Modifier.fillMaxSize()) {
-                                SettingsScreen(
-                                    onBack = { navController.popBackStack() },
-                                    crossfadeEnabled = crossfadeEnabled,
-                                    crossfadeSeconds = crossfadeSeconds,
-                                    onCrossfadeEnabledChange = settingsViewModel::setCrossfadeEnabled,
-                                    onCrossfadeSecondsChange = settingsViewModel::setCrossfadeSeconds,
-                                    streamQuality = streamQuality,
-                                    downloadQuality = downloadQuality,
-                                    skipSilence = skipSilence,
-                                    onStreamQualityChange = settingsViewModel::setStreamQuality,
-                                    onDownloadQualityChange = settingsViewModel::setDownloadQuality,
-                                    onSkipSilenceChange = settingsViewModel::setSkipSilence,
-                                    normalizeVolume = normalizeVolume,
-                                    onNormalizeVolumeChange = settingsViewModel::setNormalizeVolume,
-                                    equalizerSummary = if (equalizer.enabled) equalizer.preset.label else "Mati",
-                                    onOpenEqualizer = { navController.navigate(ROUTE_EQUALIZER) },
-                                    shakeToSkip = shakeToSkip,
-                                    onShakeToSkipChange = settingsViewModel::setShakeToSkip,
-                                    albumTheme = albumTheme,
-                                    onAlbumThemeChange = settingsViewModel::setAlbumTheme,
-                                    themeMode = themeMode,
-                                    onThemeModeChange = settingsViewModel::setThemeMode,
-                                    accentColor = accentColor,
-                                    onAccentColorChange = settingsViewModel::setAccentColor,
-                                    wallpaperPath = wallpaperPath,
-                                    wallpaperBlur = wallpaperBlur,
-                                    onPickWallpaper = settingsViewModel::setWallpaper,
-                                    onClearWallpaper = settingsViewModel::clearWallpaper,
-                                    onWallpaperBlurChange = settingsViewModel::setWallpaperBlur,
-                                    playerUiStyle = playerUiStyle,
-                                    onPlayerUiStyleChange = settingsViewModel::setPlayerUiStyle,
-                                    lyricsFontSize = lyricsFontSize,
-                                    onLyricsFontSizeChange = settingsViewModel::setLyricsFontSize,
-                                    lyricsBlur = lyricsBlur,
-                                    onLyricsBlurChange = settingsViewModel::setLyricsBlur,
-                                    sleepTimerEndAt = sleepTimerEndAt,
-                                    onSleepTimerSet = settingsViewModel::setSleepTimer,
-                                    downloadWifiOnly = downloadWifiOnly,
-                                    onDownloadWifiOnlyChange = settingsViewModel::setDownloadWifiOnly,
-                                    downloadedCount = downloadedSongs.size,
-                                    downloadedBytes = downloadedSongs.sumOf { it.sizeBytes },
-                                    cacheBytes = cacheBytes,
-                                    onClearCache = settingsViewModel::clearCache,
-                                    onClearDownloads = settingsViewModel::removeAllDownloads,
-                                    onClearSearchHistory = searchViewModel::clearHistory,
-                                    onClearPlayHistory = libraryViewModel::clearPlayHistory,
-                                    backupBusy = backupBusy,
-                                    backupOutcome = backupOutcome,
-                                    onExportBackup = settingsViewModel::exportBackup,
-                                    onImportBackup = settingsViewModel::importBackup,
-                                    onDismissBackupOutcome = settingsViewModel::dismissBackupOutcome
-                                )
-                            }
-                        }
-
-                        detailComposable(ROUTE_EQUALIZER) {
-                            val settingsViewModel: SettingsViewModel = viewModel()
-                            val equalizer by settingsViewModel.equalizer.collectAsState()
-                            Box(Modifier.fillMaxSize()) {
-                                EqualizerScreen(
-                                    state = equalizer,
-                                    onBack = { navController.popBackStack() },
-                                    onEnabledChange = settingsViewModel::setEqualizerEnabled,
-                                    onPresetSelect = settingsViewModel::setEqualizerPreset,
-                                    onBandChange = settingsViewModel::setEqualizerBand,
-                                    onBassBoostChange = settingsViewModel::setBassBoost,
-                                    onReset = settingsViewModel::resetEqualizer
-                                )
-                            }
-                        }
-
-                        detailComposable(ROUTE_LIKED) {
-                            Box(Modifier.fillMaxSize().statusBarsPadding()) {
-                                CollectionListScreen(
-                                    title = "Favorit",
-                                    songs = library.liked,
-                                    onBack = { navController.popBackStack() },
-                                    onPlay = { songs, index -> playerViewModel.playQueue(songs, index, "Lagu yang disukai") },
-                                    currentSongUrl = playerState.currentSong?.url,
-                                    isPlaying = playerState.isPlaying
-                                )
-                            }
-                        }
-
-                        detailComposable(ROUTE_DOWNLOADS) {
-                            val downloadedSongs by libraryViewModel.downloadedSongs.collectAsState()
-                            Box(Modifier.fillMaxSize().statusBarsPadding()) {
-                                CollectionListScreen(
-                                    title = "Diunduh",
-                                    songs = downloadedSongs,
-                                    onBack = { navController.popBackStack() },
-                                    onPlay = { songs, index -> playerViewModel.playQueue(songs, index, "Diunduh") },
-                                    currentSongUrl = playerState.currentSong?.url,
-                                    isPlaying = playerState.isPlaying
-                                )
-                            }
-                        }
-
-                        detailComposable(
-                            route = ROUTE_PLAYLIST,
-                            arguments = listOf(navArgument("id") { type = NavType.StringType })
-                        ) { entry ->
-                            val id = entry.arguments?.getString("id")
-                            val playlist = library.playlists.firstOrNull { it.id == id }
-                            val songAlbums by libraryViewModel.songAlbums.collectAsState()
-                            val likedUrls = remember(library.liked) { library.liked.map { it.url }.toSet() }
-                            val downloadingUrls by libraryViewModel.downloadingUrls.collectAsState()
-
-                            if (playlist == null) {
-                                LaunchedEffect(Unit) { navController.popBackStack() }
-                            } else {
-                                PlaylistScreen(
-                                    playlist = playlist,
-                                    playlists = library.playlists,
-                                    likedUrls = likedUrls,
-                                    songAlbums = songAlbums,
-                                    currentSongUrl = playerState.currentSong?.url,
-                                    isPlaying = playerState.isPlaying,
-                                    onBack = { navController.popBackStack() },
-                                    onPlay = { songs, index -> playerViewModel.playQueue(songs, index, "Playlist \"${playlist.name}\"", autoplay = false) },
-                                    onRemoveSong = { libraryViewModel.removeFromPlaylist(playlist.id, it.url) },
-                                    onMoveSong = { from, to -> libraryViewModel.moveInPlaylist(playlist.id, from, to) },
-                                    onRename = { libraryViewModel.renamePlaylist(playlist.id, it) },
-                                    onSetThumbnail = { libraryViewModel.setPlaylistThumbnail(playlist.id, it) },
-                                    onDeletePlaylist = { libraryViewModel.deletePlaylist(playlist.id) },
-                                    onAddToQueue = { playerViewModel.addToQueue(it, "Playlist \"${playlist.name}\"", autoplay = false) },
-                                    onPlayNext = playerViewModel::playNext,
-                                    onToggleLike = libraryViewModel::toggleLike,
-                                    onAddToPlaylist = { target, song -> libraryViewModel.addToPlaylist(target.id, song) },
-                                    onRemoveFromPlaylist = { target, song -> libraryViewModel.removeFromPlaylist(target.id, song.url) },
-                                    onRequestAlbum = libraryViewModel::requestSongAlbum,
-                                    onOpenArtist = { name -> navController.navigate("artist/${Uri.encode(name)}") },
-                                    onOpenAlbum = ::openAlbum,
-                                    downloadedUrls = downloadedUrls,
-                                    downloadingUrls = downloadingUrls,
-                                    onDownloadSong = libraryViewModel::downloadSong,
-                                    onDownloadAll = libraryViewModel::downloadSongs,
-                                    onRemoveDownload = { libraryViewModel.removeDownload(it.url) }
-                                )
-                            }
-                        }
-
-                        detailComposable(
-                            route = ROUTE_PICK,
-                            arguments = listOf(navArgument("index") { type = NavType.IntType })
-                        ) { entry ->
-                            val index = entry.arguments?.getInt("index") ?: 0
-                            val homeState by homeViewModel.state.collectAsState()
-                            val pick = homeState.quickPicks.getOrNull(index)
-
-                            if (pick == null) {
-                                LaunchedEffect(Unit) { navController.popBackStack() }
-                            } else {
+                            detailComposable(ROUTE_FOR_YOU) {
+                                val homeState by homeViewModel.state.collectAsState()
                                 PickDetailScreen(
-                                    pick = pick,
+                                    pick = QuickPick(
+                                        label = "Untukmu",
+                                        subtitle = "Dari artis favoritmu dan yang mirip",
+                                        query = "",
+                                        songs = homeState.forYou
+                                    ),
                                     currentSongUrl = playerState.currentSong?.url,
                                     isPlaying = playerState.isPlaying,
                                     onBack = { navController.popBackStack() },
-                                    onPlay = { songs, index -> playerViewModel.playQueue(songs, index, "Pilihan Cepat \"${pick.label}\"") }
+                                    onPlay = { songs, index -> playerViewModel.playQueue(songs, index, "Untukmu") }
                                 )
+                            }
+
+                            detailComposable(ROUTE_TRENDING) {
+                                val homeState by homeViewModel.state.collectAsState()
+                                PickDetailScreen(
+                                    pick = QuickPick(
+                                        label = "Lagu Trending",
+                                        subtitle = "Top chart saat ini",
+                                        query = "",
+                                        songs = homeState.trending
+                                    ),
+                                    currentSongUrl = playerState.currentSong?.url,
+                                    isPlaying = playerState.isPlaying,
+                                    onBack = { navController.popBackStack() },
+                                    onPlay = { songs, index -> playerViewModel.playQueue(songs, index, "Lagu Trending") }
+                                )
+                            }
+
+                            detailComposable(ROUTE_MOST_PLAYED) {
+                                Box(Modifier.fillMaxSize().statusBarsPadding()) {
+                                    CollectionListScreen(
+                                        title = "Paling Sering Diputar",
+                                        songs = playHistory.sortedByDescending { it.plays }.map { it.song },
+                                        onBack = { navController.popBackStack() },
+                                        onPlay = { songs, index -> playerViewModel.playQueue(songs, index, "Paling Sering Diputar") },
+                                        currentSongUrl = playerState.currentSong?.url,
+                                        isPlaying = playerState.isPlaying,
+                                        removeLabel = "Hapus dari riwayat",
+                                        onRemove = { libraryViewModel.removeFromHistory(it.url) }
+                                    )
+                                }
+                            }
+
+                            detailComposable(ROUTE_SETTINGS) {
+                                val settingsViewModel: SettingsViewModel = viewModel()
+                                val crossfadeEnabled by settingsViewModel.crossfadeEnabled.collectAsState()
+                                val crossfadeSeconds by settingsViewModel.crossfadeSeconds.collectAsState()
+                                val streamQuality by settingsViewModel.streamQuality.collectAsState()
+                                val downloadQuality by settingsViewModel.downloadQuality.collectAsState()
+                                val skipSilence by settingsViewModel.skipSilence.collectAsState()
+                                val normalizeVolume by settingsViewModel.normalizeVolume.collectAsState()
+                                val shakeToSkip by settingsViewModel.shakeToSkip.collectAsState()
+                                val albumTheme by settingsViewModel.albumTheme.collectAsState()
+                                val playerUiStyle by settingsViewModel.playerUiStyle.collectAsState()
+                                val themeMode by settingsViewModel.themeMode.collectAsState()
+                                val accentColor by settingsViewModel.accentColor.collectAsState()
+                                val wallpaperPath by settingsViewModel.wallpaperPath.collectAsState()
+                                val wallpaperBlur by settingsViewModel.wallpaperBlur.collectAsState()
+                                val lyricsFontSize by settingsViewModel.lyricsFontSize.collectAsState()
+                                val lyricsBlur by settingsViewModel.lyricsBlur.collectAsState()
+                                val sleepTimerEndAt by settingsViewModel.sleepTimerEndAt.collectAsState()
+                                val downloadWifiOnly by settingsViewModel.downloadWifiOnly.collectAsState()
+                                val downloadedSongs by settingsViewModel.downloaded.collectAsState()
+                                val cacheBytes by settingsViewModel.cacheBytes.collectAsState()
+                                val backupBusy by settingsViewModel.backupBusy.collectAsState()
+                                val backupOutcome by settingsViewModel.backupOutcome.collectAsState()
+                                val equalizer by settingsViewModel.equalizer.collectAsState()
+                                Box(Modifier.fillMaxSize()) {
+                                    SettingsScreen(
+                                        onBack = { navController.popBackStack() },
+                                        crossfadeEnabled = crossfadeEnabled,
+                                        crossfadeSeconds = crossfadeSeconds,
+                                        onCrossfadeEnabledChange = settingsViewModel::setCrossfadeEnabled,
+                                        onCrossfadeSecondsChange = settingsViewModel::setCrossfadeSeconds,
+                                        streamQuality = streamQuality,
+                                        downloadQuality = downloadQuality,
+                                        skipSilence = skipSilence,
+                                        onStreamQualityChange = settingsViewModel::setStreamQuality,
+                                        onDownloadQualityChange = settingsViewModel::setDownloadQuality,
+                                        onSkipSilenceChange = settingsViewModel::setSkipSilence,
+                                        normalizeVolume = normalizeVolume,
+                                        onNormalizeVolumeChange = settingsViewModel::setNormalizeVolume,
+                                        equalizerSummary = if (equalizer.enabled) equalizer.preset.label else "Mati",
+                                        onOpenEqualizer = { navController.navigate(ROUTE_EQUALIZER) },
+                                        shakeToSkip = shakeToSkip,
+                                        onShakeToSkipChange = settingsViewModel::setShakeToSkip,
+                                        albumTheme = albumTheme,
+                                        onAlbumThemeChange = settingsViewModel::setAlbumTheme,
+                                        themeMode = themeMode,
+                                        onThemeModeChange = settingsViewModel::setThemeMode,
+                                        accentColor = accentColor,
+                                        onAccentColorChange = settingsViewModel::setAccentColor,
+                                        wallpaperPath = wallpaperPath,
+                                        wallpaperBlur = wallpaperBlur,
+                                        onPickWallpaper = settingsViewModel::setWallpaper,
+                                        onClearWallpaper = settingsViewModel::clearWallpaper,
+                                        onWallpaperBlurChange = settingsViewModel::setWallpaperBlur,
+                                        playerUiStyle = playerUiStyle,
+                                        onPlayerUiStyleChange = settingsViewModel::setPlayerUiStyle,
+                                        lyricsFontSize = lyricsFontSize,
+                                        onLyricsFontSizeChange = settingsViewModel::setLyricsFontSize,
+                                        lyricsBlur = lyricsBlur,
+                                        onLyricsBlurChange = settingsViewModel::setLyricsBlur,
+                                        sleepTimerEndAt = sleepTimerEndAt,
+                                        onSleepTimerSet = settingsViewModel::setSleepTimer,
+                                        downloadWifiOnly = downloadWifiOnly,
+                                        onDownloadWifiOnlyChange = settingsViewModel::setDownloadWifiOnly,
+                                        downloadedCount = downloadedSongs.size,
+                                        downloadedBytes = downloadedSongs.sumOf { it.sizeBytes },
+                                        cacheBytes = cacheBytes,
+                                        onClearCache = settingsViewModel::clearCache,
+                                        onClearDownloads = settingsViewModel::removeAllDownloads,
+                                        onClearSearchHistory = searchViewModel::clearHistory,
+                                        onClearPlayHistory = libraryViewModel::clearPlayHistory,
+                                        backupBusy = backupBusy,
+                                        backupOutcome = backupOutcome,
+                                        onExportBackup = settingsViewModel::exportBackup,
+                                        onImportBackup = settingsViewModel::importBackup,
+                                        onDismissBackupOutcome = settingsViewModel::dismissBackupOutcome
+                                    )
+                                }
+                            }
+
+                            detailComposable(ROUTE_EQUALIZER) {
+                                val settingsViewModel: SettingsViewModel = viewModel()
+                                val equalizer by settingsViewModel.equalizer.collectAsState()
+                                Box(Modifier.fillMaxSize()) {
+                                    EqualizerScreen(
+                                        state = equalizer,
+                                        onBack = { navController.popBackStack() },
+                                        onEnabledChange = settingsViewModel::setEqualizerEnabled,
+                                        onPresetSelect = settingsViewModel::setEqualizerPreset,
+                                        onBandChange = settingsViewModel::setEqualizerBand,
+                                        onBassBoostChange = settingsViewModel::setBassBoost,
+                                        onReset = settingsViewModel::resetEqualizer
+                                    )
+                                }
+                            }
+
+                            detailComposable(ROUTE_LIKED) {
+                                Box(Modifier.fillMaxSize().statusBarsPadding()) {
+                                    CollectionListScreen(
+                                        title = "Favorit",
+                                        songs = library.liked,
+                                        onBack = { navController.popBackStack() },
+                                        onPlay = { songs, index -> playerViewModel.playQueue(songs, index, "Lagu yang disukai") },
+                                        currentSongUrl = playerState.currentSong?.url,
+                                        isPlaying = playerState.isPlaying
+                                    )
+                                }
+                            }
+
+                            detailComposable(ROUTE_DOWNLOADS) {
+                                val downloadedSongs by libraryViewModel.downloadedSongs.collectAsState()
+                                Box(Modifier.fillMaxSize().statusBarsPadding()) {
+                                    CollectionListScreen(
+                                        title = "Diunduh",
+                                        songs = downloadedSongs,
+                                        onBack = { navController.popBackStack() },
+                                        onPlay = { songs, index -> playerViewModel.playQueue(songs, index, "Diunduh") },
+                                        currentSongUrl = playerState.currentSong?.url,
+                                        isPlaying = playerState.isPlaying
+                                    )
+                                }
+                            }
+
+                            detailComposable(
+                                route = ROUTE_PLAYLIST,
+                                arguments = listOf(navArgument("id") { type = NavType.StringType })
+                            ) { entry ->
+                                val id = entry.arguments?.getString("id")
+                                val playlist = library.playlists.firstOrNull { it.id == id }
+                                val songAlbums by libraryViewModel.songAlbums.collectAsState()
+                                val likedUrls = remember(library.liked) { library.liked.map { it.url }.toSet() }
+                                val downloadingUrls by libraryViewModel.downloadingUrls.collectAsState()
+
+                                if (playlist == null) {
+                                    LaunchedEffect(Unit) { navController.popBackStack() }
+                                } else {
+                                    PlaylistScreen(
+                                        playlist = playlist,
+                                        playlists = library.playlists,
+                                        likedUrls = likedUrls,
+                                        songAlbums = songAlbums,
+                                        currentSongUrl = playerState.currentSong?.url,
+                                        isPlaying = playerState.isPlaying,
+                                        onBack = { navController.popBackStack() },
+                                        onPlay = { songs, index -> playerViewModel.playQueue(songs, index, "Playlist \"${playlist.name}\"", autoplay = false) },
+                                        onRemoveSong = { libraryViewModel.removeFromPlaylist(playlist.id, it.url) },
+                                        onMoveSong = { from, to -> libraryViewModel.moveInPlaylist(playlist.id, from, to) },
+                                        onRename = { libraryViewModel.renamePlaylist(playlist.id, it) },
+                                        onSetThumbnail = { libraryViewModel.setPlaylistThumbnail(playlist.id, it) },
+                                        onDeletePlaylist = { libraryViewModel.deletePlaylist(playlist.id) },
+                                        onAddToQueue = { playerViewModel.addToQueue(it, "Playlist \"${playlist.name}\"", autoplay = false) },
+                                        onPlayNext = playerViewModel::playNext,
+                                        onToggleLike = libraryViewModel::toggleLike,
+                                        onAddToPlaylist = { target, song -> libraryViewModel.addToPlaylist(target.id, song) },
+                                        onRemoveFromPlaylist = { target, song -> libraryViewModel.removeFromPlaylist(target.id, song.url) },
+                                        onRequestAlbum = libraryViewModel::requestSongAlbum,
+                                        onOpenArtist = { name -> navController.navigate("artist/${Uri.encode(name)}") },
+                                        onOpenAlbum = ::openAlbum,
+                                        downloadedUrls = downloadedUrls,
+                                        downloadingUrls = downloadingUrls,
+                                        onDownloadSong = libraryViewModel::downloadSong,
+                                        onDownloadAll = libraryViewModel::downloadSongs,
+                                        onRemoveDownload = { libraryViewModel.removeDownload(it.url) }
+                                    )
+                                }
+                            }
+
+                            detailComposable(
+                                route = ROUTE_PICK,
+                                arguments = listOf(navArgument("index") { type = NavType.IntType })
+                            ) { entry ->
+                                val index = entry.arguments?.getInt("index") ?: 0
+                                val homeState by homeViewModel.state.collectAsState()
+                                val pick = homeState.quickPicks.getOrNull(index)
+
+                                if (pick == null) {
+                                    LaunchedEffect(Unit) { navController.popBackStack() }
+                                } else {
+                                    PickDetailScreen(
+                                        pick = pick,
+                                        currentSongUrl = playerState.currentSong?.url,
+                                        isPlaying = playerState.isPlaying,
+                                        onBack = { navController.popBackStack() },
+                                        onPlay = { songs, index -> playerViewModel.playQueue(songs, index, "Pilihan Cepat \"${pick.label}\"") }
+                                    )
+                                }
                             }
                         }
                     }
-                }
                 }
 
                 AnimatedVisibility(
@@ -863,18 +863,10 @@ private fun AppRootContent(
                     }
                 }
 
-                // Dekorasi musiman (salju dll.), hanya di Beranda; diatur dari seasonal.json di GitHub
-                AnimatedVisibility(
-                    visible = route == ROUTE_HOME,
-                    enter = fadeIn(tween(250)),
-                    exit = fadeOut(tween(250))
-                ) {
-                    SeasonalDecor(
-                        showPile = !onPlayerScreen,
-                        hasMiniPlayer = playerState.currentSong != null,
-                        barHeightPx = barHeightPx
-                    )
-                }
+                SeasonalDecor(
+                    showParticles = route == ROUTE_HOME,
+                    showPile = !onPlayerScreen
+                )
 
                 AnimatedVisibility(
                     visible = showPlayer,

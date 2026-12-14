@@ -1,5 +1,6 @@
 package com.fahrii.musicapp.ui
 
+import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.animation.AnimatedContent
 import androidx.compose.animation.core.Spring
 import androidx.compose.animation.core.spring
@@ -95,79 +96,85 @@ fun MiniPlayer(
 
     // Pil (kaca) tetap diam. Hanya isi lagunya yang bergeser dari kanan ke kiri dengan pantulan
     // saat lagu berganti; tombol putar/jeda tidak ikut bergerak.
-    Row(
-        modifier = modifier
-            .padding(horizontal = 12.dp, vertical = 6.dp)
-            .fillMaxWidth()
-            .glass(backdrop, RoundedCornerShape(16.dp))
-            .clickable(onClick = onClick)
-            .padding(vertical = 8.dp),
-        verticalAlignment = Alignment.CenterVertically
-    ) {
-        AnimatedContent(
-            targetState = info,
-            modifier = Modifier.weight(1f),
-            contentKey = { it.url },
-            transitionSpec = {
-                (slideInHorizontally(
-                    animationSpec = spring(dampingRatio = 0.6f, stiffness = Spring.StiffnessMediumLow),
-                    initialOffsetX = { fullWidth -> fullWidth / 2 }
-                ) + fadeIn(tween(180, delayMillis = 40)))
-                    .togetherWith(
-                        slideOutHorizontally(tween(200)) { fullWidth -> -fullWidth / 3 } +
-                                fadeOut(tween(140))
+    val glassInset = PaddingValues(horizontal = 12.dp, vertical = 6.dp)
+
+    Box(modifier = modifier) {
+        Row(
+            modifier = Modifier
+                .padding(glassInset)
+                .fillMaxWidth()
+                .glass(backdrop, RoundedCornerShape(16.dp))
+                .clickable(onClick = onClick)
+                .padding(vertical = 8.dp),
+            verticalAlignment = Alignment.CenterVertically
+        ) {
+            AnimatedContent(
+                targetState = info,
+                modifier = Modifier.weight(1f),
+                contentKey = { it.url },
+                transitionSpec = {
+                    (slideInHorizontally(
+                        animationSpec = spring(dampingRatio = 0.6f, stiffness = Spring.StiffnessMediumLow),
+                        initialOffsetX = { fullWidth -> fullWidth / 2 }
+                    ) + fadeIn(tween(180, delayMillis = 40)))
+                        .togetherWith(
+                            slideOutHorizontally(tween(200)) { fullWidth -> -fullWidth / 3 } +
+                                    fadeOut(tween(140))
+                        )
+                },
+                label = "miniPlayerSong"
+            ) { shown ->
+                Row(
+                    modifier = Modifier.fillMaxWidth().padding(start = 12.dp),
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    AsyncImage(
+                        model = shown.thumbnailUrl,
+                        contentDescription = null,
+                        modifier = Modifier
+                            .size(44.dp)
+                            .coverSharedElement(shown.url)
+                            .clip(coverShape),
+                        contentScale = ContentScale.Crop
                     )
-            },
-            label = "miniPlayerSong"
-        ) { shown ->
-            Row(
-                modifier = Modifier.fillMaxWidth().padding(start = 12.dp),
-                verticalAlignment = Alignment.CenterVertically
-            ) {
-                AsyncImage(
-                    model = shown.thumbnailUrl,
-                    contentDescription = null,
-                    modifier = Modifier
-                        .size(44.dp)
-                        .coverSharedElement(shown.url)
-                        .clip(coverShape),
-                    contentScale = ContentScale.Crop
-                )
-                Spacer(Modifier.width(12.dp))
-                Column(modifier = Modifier.weight(1f)) {
-                    Text(
-                        text = shown.title,
-                        fontFamily = outfitFamily(),
-                        style = MaterialTheme.typography.bodyMedium,
-                        fontWeight = FontWeight.SemiBold,
-                        maxLines = 1,
-                        overflow = TextOverflow.Clip,
-                        modifier = Modifier.basicMarquee(iterations = Int.MAX_VALUE)
+                    Spacer(Modifier.width(12.dp))
+                    Column(modifier = Modifier.weight(1f)) {
+                        Text(
+                            text = shown.title,
+                            fontFamily = outfitFamily(),
+                            style = MaterialTheme.typography.bodyMedium,
+                            fontWeight = FontWeight.SemiBold,
+                            maxLines = 1,
+                            overflow = TextOverflow.Clip,
+                            modifier = Modifier.basicMarquee(iterations = Int.MAX_VALUE)
+                        )
+                        Text(
+                            text = shown.subtitle,
+                            style = MaterialTheme.typography.bodySmall,
+                            color = shown.subtitleColor,
+                            maxLines = 1,
+                            overflow = TextOverflow.Clip,
+                            modifier = Modifier.basicMarquee(iterations = Int.MAX_VALUE)
+                        )
+                    }
+                }
+            }
+            // Ukuran tetap (sama dengan tombol), supaya pil tidak berubah tinggi/lebar saat memuat
+            Box(modifier = Modifier.padding(end = 12.dp).size(48.dp), contentAlignment = Alignment.Center) {
+                if (state.isBuffering) {
+                    CircularProgressIndicator(
+                        modifier = Modifier.size(24.dp),
+                        strokeWidth = 2.dp,
+                        color = Sonora.Ink
                     )
-                    Text(
-                        text = shown.subtitle,
-                        style = MaterialTheme.typography.bodySmall,
-                        color = shown.subtitleColor,
-                        maxLines = 1,
-                        overflow = TextOverflow.Clip,
-                        modifier = Modifier.basicMarquee(iterations = Int.MAX_VALUE)
-                    )
+                } else {
+                    IconButton(onClick = onToggle) {
+                        PlayPauseIcon(isPlaying = state.isPlaying, tint = Sonora.Ink)
+                    }
                 }
             }
         }
-        // Ukuran tetap (sama dengan tombol), supaya pil tidak berubah tinggi/lebar saat memuat
-        Box(modifier = Modifier.padding(end = 12.dp).size(48.dp), contentAlignment = Alignment.Center) {
-            if (state.isBuffering) {
-                CircularProgressIndicator(
-                    modifier = Modifier.size(24.dp),
-                    strokeWidth = 2.dp,
-                    color = Sonora.Ink
-                )
-            } else {
-                IconButton(onClick = onToggle) {
-                    PlayPauseIcon(isPlaying = state.isPlaying, tint = Sonora.Ink)
-                }
-            }
-        }
+
+        SeasonalMiniCap(glassInset = glassInset, modifier = Modifier.align(Alignment.TopCenter))
     }
 }
