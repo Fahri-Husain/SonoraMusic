@@ -863,6 +863,15 @@ private fun AppRootContent(
                     }
                 }
 
+                // Dekorasi musiman (salju dll.), hanya di Beranda; diatur dari seasonal.json di GitHub
+                AnimatedVisibility(
+                    visible = route == ROUTE_HOME,
+                    enter = fadeIn(tween(250)),
+                    exit = fadeOut(tween(250))
+                ) {
+                    SeasonalDecor(showPile = !onPlayerScreen, barHeightPx = barHeightPx)
+                }
+
                 AnimatedVisibility(
                     visible = showPlayer,
                     enter = slideInVertically(tween(COVER_FLIGHT_MS, easing = FastOutSlowInEasing)) { it / 3 } +
