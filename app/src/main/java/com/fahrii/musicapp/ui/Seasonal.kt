@@ -45,8 +45,10 @@ import java.time.LocalDate
 import java.util.concurrent.TimeUnit
 import kotlin.math.PI
 import kotlin.math.cos
+import kotlin.math.exp
 import kotlin.math.pow
 import kotlin.math.sin
+import kotlin.math.sqrt
 import kotlin.random.Random
 
 /**
@@ -141,6 +143,7 @@ class SeasonalViewModel : ViewModel() {
 @Composable
 fun SeasonalDecor(
     showPile: Boolean,
+    hasMiniPlayer: Boolean = true,
     barHeightPx: Int,
     modifier: Modifier = Modifier,
     viewModel: SeasonalViewModel = viewModel()
@@ -152,17 +155,18 @@ fun SeasonalDecor(
     val barHeight = with(LocalDensity.current) { barHeightPx.toDp() }
     Box(modifier.fillMaxSize()) {
         if (c.particleCount > 0) FallingParticles(c)
-        if (showPile && c.pileEnabled) {
-            // Selebar bar (margin samping 12dp seperti SideMargin di SonoraBottomBar), ujung menipis
-            SnowPile(
+        if (showPile && hasMiniPlayer && c.pileEnabled) {
+            // Salju di tepi atas kaca MiniPlayer (margin kaca 12dp). Kaca mulai 6dp di bawah tepi atas bar.
+            SnowCap(
                 imageUrl = c.pileImageUrl,
                 color = c.pileColor,
-                backColor = null,
-                height = 18.dp,
-                taper = true,
                 modifier = Modifier
                     .align(Alignment.BottomCenter)
-                    .padding(start = 12.dp, end = 12.dp, bottom = (barHeight - 4.dp).coerceAtLeast(0.dp))
+                    .padding(
+                        start = 12.dp - CapMargin,
+                        end = 12.dp - CapMargin,
+                        bottom = (barHeight - 6.dp + CapCardTop - CapHeight).coerceAtLeast(0.dp)
+                    )
             )
         }
         if (showPile && c.bottomEnabled) {
@@ -172,7 +176,6 @@ fun SeasonalDecor(
                 color = c.pileColor,
                 backColor = c.bottomBackColor,
                 height = 22.dp,
-                taper = false,
                 modifier = Modifier.align(Alignment.BottomCenter)
             )
         }
@@ -267,13 +270,105 @@ private fun wavePath(w: Float, h: Float, k: Float, phase: Float, taper: Boolean)
     close()
 }
 
+/** Jarak kartu dari tepi kanvas (ruang untuk salju yang sedikit menonjol keluar). */
+private val CapMargin = 3.dp
+private val CapHeight = 33.dp
+/** Posisi tepi atas kartu (kaca MiniPlayer) di dalam kanvas, dihitung dari atas kanvas. */
+private val CapCardTop = 5.dp
+
+private class OutlinePt(val x: Float, val y: Float, val nx: Float, val ny: Float)
+
+/**
+ * Titik di garis tepi atas kartu (sisi kiri naik, sudut membulat, sisi atas, sudut kanan, sisi kanan turun)
+ * pada jarak [s] dari ujung kiri-bawah, lengkap dengan arah normal ke luar.
+ */
+private fun outlineAt(s: Float, l: Float, rt: Float, top: Float, r: Float, d: Float, t: Float): OutlinePt {
+    val arc = (PI * r / 2).toFloat()
+    return when {
+        s <= d -> OutlinePt(l, top + r + d - s, -1f, 0f)
+        s <= d + arc -> {
+            val phi = (PI + (s - d) / r).toFloat()
+            OutlinePt(l + r + r * cos(phi), top + r + r * sin(phi), cos(phi), sin(phi))
+        }
+        s <= d + arc + t -> OutlinePt(l + r + (s - d - arc), top, 0f, -1f)
+        s <= d + 2 * arc + t -> {
+            val phi = (3 * PI / 2 + (s - d - arc - t) / r).toFloat()
+            OutlinePt(rt - r + r * cos(phi), top + r + r * sin(phi), cos(phi), sin(phi))
+        }
+        else -> OutlinePt(rt, top + r + (s - d - 2 * arc - t), 1f, 0f)
+    }
+}
+
+/**
+ * Salju yang menumpuk di tepi atas kartu MiniPlayer: tipis dan tak seragam, mengikuti lengkung sudut kartu,
+ * dengan beberapa tetesan pendek dan ujung membulat yang sedikit turun di sisi kartu.
+ */
+@Composable
+private fun SnowCap(imageUrl: String?, color: Color, modifier: Modifier = Modifier) {
+    if (imageUrl != null) {
+        AsyncImage(
+            model = imageUrl,
+            contentDescription = null,
+            contentScale = ContentScale.FillWidth,
+            modifier = modifier.fillMaxWidth()
+        )
+        return
+    }
+    Canvas(modifier.fillMaxWidth().height(CapHeight)) {
+        val dp = 1.dp.toPx()
+        val l = CapMargin.toPx()
+        val rt = size.width - l
+        val top = CapCardTop.toPx()
+        val r = 16f * dp
+        val d = 10f * dp                                   // panjang salju yang turun di sisi kartu
+        val arc = (PI * r / 2).toFloat()
+        val t = (rt - l) - 2 * r                           // panjang sisi atas yang lurus
+        val total = 2 * d + 2 * arc + t
+        val endLen = 9f * dp
+        val topStart = d + arc
+
+        fun envelope(s: Float): Float {
+            val u = (minOf(s, total - s) / endLen).coerceIn(0f, 1f)
+            return sqrt(1f - (1f - u) * (1f - u))
+        }
+        fun drip(s: Float, f: Float, depth: Float, half: Float): Float {
+            val c = topStart + t * f
+            return depth * dp * exp(-((s - c) / (half * dp)).pow(2))
+        }
+        fun outer(s: Float) = envelope(s) *
+            (2f * dp + 0.8f * dp * sin(s / (17f * dp)) + 0.5f * dp * sin(s / (7f * dp) + 1f))
+        fun inner(s: Float) = envelope(s) *
+            (4f * dp + 1.2f * dp * sin(s / (13f * dp) + 2f) +
+                drip(s, 0.18f, 5f, 5f) + drip(s, 0.47f, 3.5f, 4f) + drip(s, 0.76f, 7f, 6f))
+
+        val path = Path()
+        var s = 0f
+        var first = true
+        while (s <= total) {
+            val p = outlineAt(s, l, rt, top, r, d, t)
+            val o = outer(s)
+            if (first) { path.moveTo(p.x + p.nx * o, p.y + p.ny * o); first = false }
+            else path.lineTo(p.x + p.nx * o, p.y + p.ny * o)
+            s += 2f
+        }
+        s = total
+        while (s >= 0f) {
+            val p = outlineAt(s, l, rt, top, r, d, t)
+            val i = inner(s)
+            path.lineTo(p.x - p.nx * i, p.y - p.ny * i)
+            s -= 2f
+        }
+        path.close()
+        drawPath(path, color)
+    }
+}
+
 @Composable
 private fun SnowPile(
     imageUrl: String?,
     color: Color,
     backColor: Color?,
     height: Dp,
-    taper: Boolean,
     modifier: Modifier = Modifier
 ) {
     if (imageUrl != null) {
@@ -288,9 +383,9 @@ private fun SnowPile(
     Canvas(modifier.fillMaxWidth().height(height)) {
         val k = (2 * PI / 90.dp.toPx()).toFloat()
         if (backColor != null) {
-            drawPath(wavePath(size.width, size.height, k * 0.8f, 2.2f, taper), backColor)
+            drawPath(wavePath(size.width, size.height, k * 0.8f, 2.2f, false), backColor)
         }
-        drawPath(wavePath(size.width, size.height * 0.8f, k, 0f, taper).also {
+        drawPath(wavePath(size.width, size.height * 0.8f, k, 0f, false).also {
             it.translate(Offset(0f, size.height * 0.2f))
         }, color)
     }

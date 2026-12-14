@@ -869,7 +869,11 @@ private fun AppRootContent(
                     enter = fadeIn(tween(250)),
                     exit = fadeOut(tween(250))
                 ) {
-                    SeasonalDecor(showPile = !onPlayerScreen, barHeightPx = barHeightPx)
+                    SeasonalDecor(
+                        showPile = !onPlayerScreen,
+                        hasMiniPlayer = playerState.currentSong != null,
+                        barHeightPx = barHeightPx
+                    )
                 }
 
                 AnimatedVisibility(
