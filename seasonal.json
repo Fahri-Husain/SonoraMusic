@@ -1,6 +1,6 @@
 {
   "enabled": true,
-  "theme": "lebaran",
+  "theme": "imlek",
   "from": "2026-12-01",
   "to": "2027-01-05",
   "particles": { "count": 45, "speed": 1.0 },

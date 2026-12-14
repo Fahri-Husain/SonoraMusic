@@ -36,18 +36,20 @@ import androidx.compose.ui.graphics.drawscope.rotate
 import androidx.compose.ui.graphics.drawscope.translate
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalLayoutDirection
+import androidx.compose.ui.platform.LocalLifecycleOwner
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
+import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.ViewModel
-import androidx.lifecycle.viewModelScope
+import androidx.lifecycle.repeatOnLifecycle
 import androidx.lifecycle.viewmodel.compose.viewModel
 import coil.compose.AsyncImage
 import coil.compose.rememberAsyncImagePainter
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
-import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import okhttp3.OkHttpClient
 import okhttp3.Request
@@ -94,6 +96,8 @@ data class SeasonalConfig(
         return true
     }
 }
+
+private const val REFRESH_INTERVAL_MS = 60_000L
 
 object SeasonalRepository {
     private const val URL =
@@ -152,8 +156,8 @@ class SeasonalViewModel : ViewModel() {
     private val _config = MutableStateFlow<SeasonalConfig?>(null)
     val config: StateFlow<SeasonalConfig?> = _config.asStateFlow()
 
-    init {
-        viewModelScope.launch { _config.value = SeasonalRepository.fetch() }
+    suspend fun refresh() {
+        SeasonalRepository.fetch()?.let { _config.value = it }
     }
 }
 
@@ -169,6 +173,16 @@ fun SeasonalDecor(
     modifier: Modifier = Modifier,
     viewModel: SeasonalViewModel = viewModel()
 ) {
+    val lifecycleOwner = LocalLifecycleOwner.current
+    LaunchedEffect(lifecycleOwner, viewModel) {
+        lifecycleOwner.repeatOnLifecycle(Lifecycle.State.STARTED) {
+            while (true) {
+                viewModel.refresh()
+                delay(REFRESH_INTERVAL_MS)
+            }
+        }
+    }
+
     val config by viewModel.config.collectAsState()
     val c = config ?: return
     if (!c.isActive()) return
