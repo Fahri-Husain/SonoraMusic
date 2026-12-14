@@ -252,15 +252,7 @@ fun SettingsScreen(
         ActivityResultContracts.OpenDocument()
     ) { uri -> if (uri != null) onImportBackup(uri) }
 
-    // Sisa waktu timer tidur, diperbarui tiap 15 detik selama halaman terbuka
-    val nowMs by produceState(System.currentTimeMillis(), sleepTimerEndAt) {
-        while (true) {
-            value = System.currentTimeMillis()
-            delay(15_000)
-        }
-    }
-    val sleepRemainingMin =
-        if (sleepTimerEndAt > 0L) ((sleepTimerEndAt - nowMs + 59_999L) / 60_000L).toInt() else 0
+    val sleepRemainingMin = rememberSleepRemainingMin(sleepTimerEndAt)
 
     // Status izin notifikasi; dibaca ulang setiap kembali dari pengaturan sistem
     var notificationsEnabled by remember {
@@ -703,52 +695,10 @@ fun SettingsScreen(
     }
 
     if (showSleepDialog) {
-        AlertDialog(
-            onDismissRequest = { showSleepDialog = false },
-            title = { Text("Timer tidur") },
-            text = {
-                Column {
-                    Text(
-                        text = "Musik berhenti otomatis setelah waktu yang dipilih.",
-                        fontSize = 13.sp,
-                        color = Sonora.TextSecondary,
-                        modifier = Modifier.padding(bottom = 8.dp)
-                    )
-                    listOf(15, 30, 45, 60, 90).forEach { minutes ->
-                        Text(
-                            text = "$minutes menit",
-                            fontSize = 16.sp,
-                            fontWeight = FontWeight.Medium,
-                            modifier = Modifier
-                                .fillMaxWidth()
-                                .clip(RoundedCornerShape(12.dp))
-                                .clickable {
-                                    onSleepTimerSet(minutes)
-                                    showSleepDialog = false
-                                    Toast.makeText(
-                                        context,
-                                        "Musik berhenti dalam $minutes menit",
-                                        Toast.LENGTH_SHORT
-                                    ).show()
-                                }
-                                .padding(horizontal = 4.dp, vertical = 12.dp)
-                        )
-                    }
-                }
-            },
-            confirmButton = {},
-            dismissButton = {
-                Row {
-                    if (sleepRemainingMin > 0) {
-                        TextButton(onClick = {
-                            onSleepTimerSet(0)
-                            showSleepDialog = false
-                            Toast.makeText(context, "Timer tidur dimatikan", Toast.LENGTH_SHORT).show()
-                        }) { Text("Matikan timer") }
-                    }
-                    TextButton(onClick = { showSleepDialog = false }) { Text("Tutup") }
-                }
-            }
+        SleepTimerDialog(
+            remainingMin = sleepRemainingMin,
+            onSet = onSleepTimerSet,
+            onDismiss = { showSleepDialog = false }
         )
     }
 

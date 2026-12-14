@@ -894,7 +894,7 @@ private fun AppRootContent(
                                 viewModel = playerViewModel,
                                 libraryViewModel = libraryViewModel,
                                 onBack = { showPlayer = false },
-                                onOpenMenu = { songMenu.show(it) },
+                                onOpenMenu = { songMenu.show(it, showSleepTimer = true) },
                                 onOpenArtist = { name ->
                                     showPlayer = false
                                     navController.navigate("artist/${Uri.encode(name)}")

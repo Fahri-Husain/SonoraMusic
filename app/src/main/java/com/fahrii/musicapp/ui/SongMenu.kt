@@ -14,6 +14,8 @@ import androidx.compose.runtime.staticCompositionLocalOf
 import androidx.compose.ui.platform.LocalContext
 import com.fahrii.musicapp.data.ArtistAlbum
 import com.fahrii.musicapp.data.DownloadStatus
+import com.fahrii.musicapp.data.SettingsRepository
+import com.fahrii.musicapp.data.getInstance
 import com.fahrii.musicapp.data.Song
 
 /**
@@ -22,7 +24,7 @@ import com.fahrii.musicapp.data.Song
  */
 class SongMenuRemove(val label: String, val onRemove: () -> Unit)
 
-internal class SongMenuTarget(val song: Song, val remove: SongMenuRemove?)
+internal class SongMenuTarget(val song: Song, val remove: SongMenuRemove?, val showSleepTimer: Boolean)
 
 /**
  * Pengendali menu titik tiga di setiap lagu. Layar cukup memanggil [show] saat titik tiga diketuk;
@@ -33,8 +35,8 @@ class SongMenuController {
     internal var target by mutableStateOf<SongMenuTarget?>(null)
         private set
 
-    fun show(song: Song, remove: SongMenuRemove? = null) {
-        target = SongMenuTarget(song, remove)
+    fun show(song: Song, remove: SongMenuRemove? = null, showSleepTimer: Boolean = false) {
+        target = SongMenuTarget(song, remove, showSleepTimer)
     }
 
     internal fun dismiss() {
@@ -87,6 +89,10 @@ private fun SongMenuContent(
     val downloadedUrls by libraryViewModel.downloadedUrls.collectAsState()
     val downloadingUrls by libraryViewModel.downloadingUrls.collectAsState()
     var addToPlaylistSong by remember { mutableStateOf<Song?>(null) }
+    val settings = remember(context) { SettingsRepository.getInstance(context.applicationContext) }
+    val sleepTimerEndAt by settings.sleepTimerEndAt.collectAsState()
+    val sleepRemainingMin = rememberSleepRemainingMin(sleepTimerEndAt)
+    var showSleepDialog by remember { mutableStateOf(false) }
 
     val toast: (String) -> Unit = { Toast.makeText(context, it, Toast.LENGTH_SHORT).show() }
 
@@ -95,6 +101,12 @@ private fun SongMenuContent(
 
     SongOptionsSheet(
         song = song,
+        sleepTimerLabel = when {
+            !target.showSleepTimer -> null
+            sleepRemainingMin > 0 -> "Timer tidur · $sleepRemainingMin mnt"
+            else -> "Timer tidur"
+        },
+        onSleepTimer = { showSleepDialog = true },
         liked = library.liked.any { it.url == song.url },
         albumName = songAlbums[song.url]?.trim()?.takeIf { it.isNotEmpty() },
         onDismiss = onDismiss,
@@ -135,6 +147,16 @@ private fun SongMenuContent(
             context.startActivity(Intent.createChooser(send, "Bagikan"))
         }
     )
+
+    if (showSleepDialog) {
+        SleepTimerDialog(
+            remainingMin = sleepRemainingMin,
+            onSet = { minutes ->
+                if (minutes <= 0) settings.cancelSleepTimer() else settings.startSleepTimer(minutes)
+            },
+            onDismiss = { showSleepDialog = false }
+        )
+    }
 
     addToPlaylistSong?.let { pending ->
         AddToPlaylistSheet(

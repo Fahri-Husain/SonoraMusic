@@ -1,7 +1,5 @@
 {
   "enabled": true,
-  "from": "2026-12-01",
-  "to": "2027-01-05",
   "schedule": [
     { "theme": "imlek", "from": "2027-01-30", "to": "2027-02-20" },
     { "theme": "lebaran", "from": "2027-03-03", "to": "2027-03-17" },

@@ -179,7 +179,9 @@ fun SongOptionsSheet(
     onPlayRadio: () -> Unit,
     onShare: () -> Unit,
     downloadStatus: DownloadStatus = DownloadStatus.None,
-    onRemoveDownload: () -> Unit = {}
+    onRemoveDownload: () -> Unit = {},
+    sleepTimerLabel: String? = null,
+    onSleepTimer: () -> Unit = {}
 ) {
     ActionSheet(
         onDismiss = onDismiss,
@@ -254,6 +256,9 @@ fun SongOptionsSheet(
             exit = shrinkVertically(tween(160)) + fadeOut(tween(120))
         ) {
             SheetItem(AppIcons.Album, albumName.orEmpty(), onClick = { dismissThen(onOpenAlbum) })
+        }
+        if (sleepTimerLabel != null) {
+            SheetItem(SettingsIcons.Moon, sleepTimerLabel, onClick = onSleepTimer)
         }
         SheetItem(AppIcons.Radio, "Putar radio", onClick = { dismissThen(onPlayRadio) })
         SheetItem(AppIcons.Share, "Bagikan", onClick = { dismissThen(onShare) })
