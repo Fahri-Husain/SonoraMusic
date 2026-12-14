@@ -55,6 +55,7 @@ import okhttp3.OkHttpClient
 import okhttp3.Request
 import org.json.JSONObject
 import java.time.LocalDate
+import java.time.MonthDay
 import java.util.concurrent.TimeUnit
 import kotlin.math.PI
 import kotlin.math.cos
@@ -70,8 +71,22 @@ import kotlin.random.Random
  */
 enum class SeasonalTheme { SNOW, AUTUMN, SUMMER, EID, LUNAR }
 
+data class SeasonalSlot(val theme: SeasonalTheme, val from: String, val to: String) {
+    fun matches(today: LocalDate): Boolean = runCatching {
+        if (from.length == 5 && to.length == 5) {
+            val day = MonthDay.from(today)
+            val start = MonthDay.parse("--$from")
+            val end = MonthDay.parse("--$to")
+            if (start <= end) day >= start && day <= end else day >= start || day <= end
+        } else {
+            !today.isBefore(LocalDate.parse(from)) && !today.isAfter(LocalDate.parse(to))
+        }
+    }.getOrDefault(false)
+}
+
 data class SeasonalConfig(
     val enabled: Boolean = false,
+    val schedule: List<SeasonalSlot>? = null,
     val theme: SeasonalTheme = SeasonalTheme.SNOW,
     val from: LocalDate? = null,
     val to: LocalDate? = null,
@@ -89,11 +104,14 @@ data class SeasonalConfig(
     val bottomImageUrl: String? = null,
     val bottomBackColor: Color? = null
 ) {
-    fun isActive(today: LocalDate = LocalDate.now()): Boolean {
-        if (!enabled) return false
-        if (from != null && today.isBefore(from)) return false
-        if (to != null && today.isAfter(to)) return false
-        return true
+    fun resolve(today: LocalDate): SeasonalConfig? {
+        if (!enabled) return null
+        if (schedule != null) {
+            return schedule.firstOrNull { it.matches(today) }?.let { copy(theme = it.theme) }
+        }
+        if (from != null && today.isBefore(from)) return null
+        if (to != null && today.isAfter(to)) return null
+        return this
     }
 }
 
@@ -125,12 +143,17 @@ object SeasonalRepository {
         val pile = o.optJSONObject("pile")
         SeasonalConfig(
             enabled = o.optBoolean("enabled", false),
-            theme = when (o.optString("theme").trim().lowercase()) {
-                "gugur" -> SeasonalTheme.AUTUMN
-                "panas" -> SeasonalTheme.SUMMER
-                "lebaran" -> SeasonalTheme.EID
-                "imlek" -> SeasonalTheme.LUNAR
-                else -> SeasonalTheme.SNOW
+            theme = parseTheme(o.optString("theme")),
+            schedule = o.optJSONArray("schedule")?.let { list ->
+                (0 until list.length()).mapNotNull { index ->
+                    list.optJSONObject(index)?.let { item ->
+                        SeasonalSlot(
+                            theme = parseTheme(item.optString("theme")),
+                            from = item.optString("from").trim(),
+                            to = item.optString("to").trim()
+                        )
+                    }
+                }
             },
             from = o.optString("from").takeIf { it.isNotBlank() }?.let(LocalDate::parse),
             to = o.optString("to").takeIf { it.isNotBlank() }?.let(LocalDate::parse),
@@ -147,6 +170,14 @@ object SeasonalRepository {
         )
     }.getOrNull()
 
+    private fun parseTheme(name: String): SeasonalTheme = when (name.trim().lowercase()) {
+        "gugur" -> SeasonalTheme.AUTUMN
+        "panas" -> SeasonalTheme.SUMMER
+        "lebaran" -> SeasonalTheme.EID
+        "imlek" -> SeasonalTheme.LUNAR
+        else -> SeasonalTheme.SNOW
+    }
+
     private fun parseColor(hex: String?): Color? =
         if (hex.isNullOrBlank()) null
         else runCatching { Color(android.graphics.Color.parseColor(hex)) }.getOrNull()
@@ -156,8 +187,11 @@ class SeasonalViewModel : ViewModel() {
     private val _config = MutableStateFlow<SeasonalConfig?>(null)
     val config: StateFlow<SeasonalConfig?> = _config.asStateFlow()
 
+    private var source: SeasonalConfig? = null
+
     suspend fun refresh() {
-        SeasonalRepository.fetch()?.let { _config.value = it }
+        SeasonalRepository.fetch()?.let { source = it }
+        _config.value = source?.resolve(LocalDate.now())
     }
 }
 
@@ -185,7 +219,6 @@ fun SeasonalDecor(
 
     val config by viewModel.config.collectAsState()
     val c = config ?: return
-    if (!c.isActive()) return
 
     Box(modifier.fillMaxSize()) {
         AnimatedVisibility(
@@ -218,7 +251,7 @@ fun SeasonalMiniCap(
 ) {
     val config by viewModel.config.collectAsState()
     val c = config ?: return
-    if (!c.isActive() || !c.pileEnabled) return
+    if (!c.pileEnabled) return
 
     val direction = LocalLayoutDirection.current
     DecorCap(

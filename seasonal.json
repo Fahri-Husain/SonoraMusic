@@ -1,8 +1,14 @@
 {
   "enabled": true,
-  "theme": "panas",
   "from": "2026-12-01",
   "to": "2027-01-05",
+  "schedule": [
+    { "theme": "imlek", "from": "2027-01-30", "to": "2027-02-20" },
+    { "theme": "lebaran", "from": "2027-03-03", "to": "2027-03-17" },
+    { "theme": "panas", "from": "06-01", "to": "08-31" },
+    { "theme": "gugur", "from": "09-01", "to": "11-30" },
+    { "theme": "salju", "from": "12-01", "to": "01-05" }
+  ],
   "particles": { "count": 45, "speed": 1.0 },
   "pile": { "enabled": true, "bottomEnabled": true }
 }
