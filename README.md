@@ -129,3 +129,13 @@ Versi desktop memakai Compose Desktop dengan libmpv sebagai pemutar. Installer W
 SonoraMusic dibuat untuk penggunaan pribadi. Audio, sampul, dan lirik milik pemegang hak ciptanya masing-masing, jadi pakai sesuai ketentuan layanan sumbernya.
 
 Ada bug atau saran? Buka [issue](https://github.com/Fahri-Husain/SonoraMusic/issues).
+
+## Lisensi
+
+SonoraMusic dilisensikan di bawah [GNU General Public License v3.0](LICENSE).
+
+Copyright (C) 2026 Fahri Husain
+
+Program ini adalah perangkat lunak bebas: kamu boleh menyebarluaskan dan/atau memodifikasinya sesuai ketentuan GPL v3 yang diterbitkan oleh Free Software Foundation. Program ini dibagikan dengan harapan bermanfaat, tetapi **tanpa jaminan apa pun**.
+
+Proyek ini memakai [NewPipeExtractor](https://github.com/TeamNewPipe/NewPipeExtractor) dan pustaka pihak ketiga lain yang masing-masing punya lisensi sendiri.
