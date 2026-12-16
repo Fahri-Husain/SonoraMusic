@@ -91,6 +91,7 @@ object AppIcons {
     val MoveUp: ImageVector = PhosphorIcons.Bold.CaretUp
     val MoveDown: ImageVector = PhosphorIcons.Bold.CaretDown
     val Close: ImageVector = PhosphorIcons.Bold.X
+    val DragHandle: ImageVector = CustomIcons.DragHandle
 
     val Edit: ImageVector = PhosphorIcons.Fill.Pencil
     val EditImage: ImageVector = PhosphorIcons.Fill.ImageSquare

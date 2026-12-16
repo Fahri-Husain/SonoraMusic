@@ -63,6 +63,14 @@ internal object CustomIcons {
         }.build()
     }
 
+    /** Dua garis mendatar: pegangan untuk menggeser item. */
+    val DragHandle: ImageVector by lazy {
+        builder("DragHandle").apply {
+            roundRect(32f, 96f, 224f, 117f)
+            roundRect(32f, 139f, 224f, 160f)
+        }.build()
+    }
+
     private fun builder(name: String) = ImageVector.Builder(
         name = name,
         defaultWidth = 24.dp,
