@@ -25,7 +25,7 @@ private const val PLAYING_SWAP_MS = 250
  * thumbnail biasa. Ukuran keduanya sama ([size]), jadi tata letak baris tidak bergeser.
  */
 @Composable
-internal fun PlayingThumbSwap(
+fun PlayingThumbSwap(
     active: Boolean,
     isPlaying: Boolean,
     size: Dp,
@@ -45,7 +45,7 @@ internal fun PlayingThumbSwap(
  * jadi durasi di sebelah kanannya bergeser mulus, bukan melompat.
  */
 @Composable
-internal fun RowScope.PlayingBarsSlot(visible: Boolean, isPlaying: Boolean) {
+fun RowScope.PlayingBarsSlot(visible: Boolean, isPlaying: Boolean) {
     AnimatedVisibility(
         visible = visible,
         enter = fadeIn(tween(220)) + expandHorizontally(tween(250)),

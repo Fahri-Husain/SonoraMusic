@@ -33,7 +33,7 @@ private const val MOCK_H = 232f
  * diskalakan otomatis ke ukuran kanvas.
  */
 @Composable
-internal fun PlayerUiMockup(
+fun PlayerUiMockup(
     style: PlayerUiStyle,
     selected: Boolean,
     modifier: Modifier = Modifier
