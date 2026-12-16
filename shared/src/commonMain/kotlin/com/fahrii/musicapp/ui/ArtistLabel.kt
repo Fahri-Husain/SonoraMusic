@@ -3,7 +3,7 @@ package com.fahrii.musicapp.ui
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.produceState
-import com.fahrii.musicapp.data.ArtistNames
+import com.fahrii.musicapp.data.ArtistNameProvider
 import com.fahrii.musicapp.data.Song
 
 /**
@@ -13,11 +13,12 @@ import com.fahrii.musicapp.data.Song
  */
 @Composable
 fun artistLabel(song: Song): String {
+    val source = ArtistNameProvider.source
     val label by produceState(
-        initialValue = ArtistNames.cached(song) ?: song.artist,
+        initialValue = source.cached(song) ?: song.artist,
         key1 = song.url
     ) {
-        value = ArtistNames.resolve(song)
+        value = source.resolve(song)
     }
     return label
 }

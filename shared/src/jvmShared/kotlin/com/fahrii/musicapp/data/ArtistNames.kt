@@ -27,7 +27,7 @@ import kotlin.collections.forEach
  * di layar. Hasilnya di-cache di memori dan juga disimpan ke file, supaya waktu aplikasi dibuka
  * lagi nama kolaborasi langsung tampil tanpa menunggu pencarian ulang.
  */
-object ArtistNames {
+object ArtistNames : ArtistNameSource {
 
     // Daftar artis per lagu (satu elemen per artis), supaya nama yang berisi "&" tidak salah terpecah
     private val cache = ConcurrentHashMap<String, List<String>>()
@@ -47,6 +47,7 @@ object ArtistNames {
      * supaya [cached] sudah terisi sejak komposisi pertama.
      */
     fun init(dir: File) {
+        ArtistNameProvider.source = this
         if (file != null) return
         val f = File(dir, "artist_names.json")
         file = f
@@ -74,7 +75,7 @@ object ArtistNames {
     }
 
     /** Nama lengkap yang sudah pernah didapat, atau null kalau belum. */
-    fun cached(song: Song): String? = cache[song.url]?.joinToString(" & ")
+    override fun cached(song: Song): String? = cache[song.url]?.joinToString(" & ")
 
     /** Artis lagu satu per satu; sebelum berhasil dilengkapi, hanya [Song.artist]. */
     fun names(song: Song): List<String> = cache[song.url] ?: listOf(song.artist)
@@ -84,7 +85,7 @@ object ArtistNames {
      * tidak cocok, atau gagal koneksi), yang dikembalikan tetap [Song.artist]. Yang gagal koneksi
      * tidak di-cache, supaya dicoba lagi lain kali.
      */
-    suspend fun resolve(song: Song): String = resolveNames(song).joinToString(" & ")
+    override suspend fun resolve(song: Song): String = resolveNames(song).joinToString(" & ")
 
     /**
      * Cari nama lengkap banyak lagu sekaligus, menunggu paling lama [timeoutMs]. Dipanggil sebelum
